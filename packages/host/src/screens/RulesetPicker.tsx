@@ -4,8 +4,9 @@
 // from host-core; built-in rulesets are loaded at build time and
 // user-imported rulesets are persisted via FileRulesetStore.
 
-import React, { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import React, { useCallback, useRef, useState } from "react";
+import { Pressable, ScrollView, Text, View, findNodeHandle } from "react-native";
+import type { HostInstance, ScrollViewInstance } from "react-native";
 import { useGameHost } from "@couch-kit/host";
 import type { CardGameRuleset, HostAction, HostGameState } from "@card-engine/shared";
 import {
@@ -31,6 +32,22 @@ export function RulesetPicker(): React.JSX.Element {
   const { state, dispatch, serverUrl } = useGameHost<HostGameState, HostAction>();
   const model = useRulesetPickerModel(state, dispatch, rulesetStore);
 
+  // Android TV scrolls the focused view into sight: the card's inner
+  // Pressable, not the shell that draws the focus ring 21 dp above it, so
+  // a card scrolled to the top had its ring and title cut off under the
+  // tabs. Scroll to the whole card, with a margin, when its body gains focus.
+  const listRef = useRef<ScrollViewInstance>(null);
+  const scrollToCard = useCallback((cardY: number) => {
+    listRef.current?.scrollTo({ y: Math.max(0, cardY - CARD_FOCUS_MARGIN), animated: true });
+  }, []);
+
+  // Up from "Import Ruleset" goes to a card's body rather than (by geometry)
+  // to the lowest focusable above it — a card's DELETE button.
+  const [lastBodyHandle, setLastBodyHandle] = useState<number | null>(null);
+  const lastBodyRef = useCallback((body: HostInstance | null) => {
+    setLastBodyHandle(body ? (findNodeHandle(body) ?? null) : null);
+  }, []);
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -54,7 +71,7 @@ export function RulesetPicker(): React.JSX.Element {
       ) : model.isLoading ? (
         <Text style={styles.loadingText}>Loading rulesets...</Text>
       ) : (
-        <ScrollView contentContainerStyle={styles.listContent}>
+        <ScrollView ref={listRef} contentContainerStyle={styles.listContent}>
           <View style={styles.grid}>
             {model.rulesetItems.map((item, index) => (
               <RulesetCard
@@ -62,6 +79,8 @@ export function RulesetPicker(): React.JSX.Element {
                 item={item}
                 onSelect={model.selectRuleset}
                 isFirst={index === 0}
+                onBodyFocus={scrollToCard}
+                bodyRef={index === model.rulesetItems.length - 1 ? lastBodyRef : undefined}
                 onDelete={model.deleteHandlerFor(item)}
                 deleteLabel={model.deleteLabelFor(item)}
                 isConfirmingDelete={model.confirmingDeleteKey === item.key}
@@ -69,7 +88,7 @@ export function RulesetPicker(): React.JSX.Element {
               />
             ))}
           </View>
-          <ImportPlaceholder onPress={model.openModal} />
+          <ImportPlaceholder onPress={model.openModal} nextFocusUp={lastBodyHandle} />
         </ScrollView>
       )}
 
@@ -93,10 +112,15 @@ export function RulesetPicker(): React.JSX.Element {
  * delete label as part of the card. The shell carries the focus ring so
  * the whole card still lights up when its body is focused.
  */
+/** Space kept above a focused card when the list scrolls to it, in dp. */
+const CARD_FOCUS_MARGIN = 12;
+
 const RulesetCard = React.memo(function RulesetCard({
   item,
   onSelect,
   isFirst,
+  onBodyFocus,
+  bodyRef,
   onDelete,
   deleteLabel,
   isConfirmingDelete,
@@ -105,20 +129,33 @@ const RulesetCard = React.memo(function RulesetCard({
   readonly item: RulesetItem;
   readonly onSelect: (ruleset: CardGameRuleset) => void;
   readonly isFirst: boolean;
+  /** Called with the card's y offset in the list when its body gains focus. */
+  readonly onBodyFocus: (cardY: number) => void;
+  readonly bodyRef?: (body: HostInstance | null) => void;
   readonly onDelete?: () => void;
   readonly deleteLabel: string;
   readonly isConfirmingDelete: boolean;
   readonly onCancelDelete: (item: RulesetItem) => void;
 }): React.JSX.Element {
   const [bodyFocused, setBodyFocused] = useState(false);
+  const cardYRef = useRef(0);
   const { meta } = item.ruleset;
   const sourceLabel = item.source === "built_in" ? "built-in" : "imported";
 
   return (
-    <View style={[styles.card, bodyFocused && styles.cardFocused]}>
+    <View
+      style={[styles.card, bodyFocused && styles.cardFocused]}
+      onLayout={(e) => {
+        cardYRef.current = e.nativeEvent.layout.y;
+      }}
+    >
       <Pressable
+        ref={bodyRef}
         style={styles.cardBody}
-        onFocus={() => setBodyFocused(true)}
+        onFocus={() => {
+          setBodyFocused(true);
+          onBodyFocus(cardYRef.current);
+        }}
         onBlur={() => setBodyFocused(false)}
         onPress={() => onSelect(item.ruleset)}
         hasTVPreferredFocus={isFirst}
@@ -156,9 +193,17 @@ const RulesetCard = React.memo(function RulesetCard({
 
 // ─── Import Placeholder ────────────────────────────────────────────
 
-function ImportPlaceholder({ onPress }: { readonly onPress: () => void }): React.JSX.Element {
+function ImportPlaceholder({
+  onPress,
+  nextFocusUp,
+}: {
+  readonly onPress: () => void;
+  /** Native handle of the card body that Up should move to. */
+  readonly nextFocusUp: number | null;
+}): React.JSX.Element {
   return (
     <TVPressable
+      nextFocusUp={nextFocusUp ?? undefined}
       style={styles.importButton}
       focusedStyle={styles.importButtonFocused}
       onPress={onPress}

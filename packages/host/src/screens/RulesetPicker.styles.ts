@@ -91,8 +91,11 @@ export const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "transparent",
   },
+  // A thin red border around red text was invisible from the couch; the
+  // focused DELETE gets a bright ring and a tinted fill.
   deleteButtonFocused: {
-    borderColor: colors.danger,
+    borderColor: colors.textBright,
+    backgroundColor: "rgba(255, 82, 82, 0.25)",
   },
   deleteButtonConfirming: {
     backgroundColor: colors.danger,
