@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Bun monorepo (`bun@1.4.2`, pinned by `packageManager` in the root `package.json`) with five packages. A customizable card game engine driven by declarative JSON rulesets, with multi-device gameplay over local WiFi.
+Bun monorepo (version pinned by `packageManager` in the root `package.json`) with five packages. A customizable card game engine driven by declarative JSON rulesets, with multi-device gameplay over local WiFi.
 
 | Package              | Purpose                                                                                                                                                                                     | Has Tests |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
