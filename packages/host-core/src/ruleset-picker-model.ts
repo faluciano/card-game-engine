@@ -25,9 +25,15 @@ export const PICKER_TABS: readonly { readonly key: PickerTab; readonly label: st
   { key: "store", label: "Store" },
 ];
 
+/**
+ * A store card button. `busy` (an install in flight) is distinct from
+ * `disabled` (BUILT-IN): the TV keeps a busy button focusable, so the
+ * D-pad focus that pressed GET stays on the card while it installs instead
+ * of falling to the next focusable control.
+ */
 export type StoreAction =
   | { readonly label: string; readonly variant: "primary" | "danger"; readonly onPress: () => void }
-  | { readonly label: string; readonly variant: "disabled"; readonly onPress?: undefined };
+  | { readonly label: string; readonly variant: "disabled" | "busy"; readonly onPress?: undefined };
 
 // ─── Library ───────────────────────────────────────────────────────
 
@@ -77,7 +83,7 @@ export function getStoreActions({
   onInstall,
   onUninstall,
 }: StoreCardInput): readonly StoreAction[] {
-  if (installing) return [{ label: "...", variant: "disabled" }];
+  if (installing) return [{ label: "...", variant: "busy" }];
 
   const isInstalled = installedVersion !== null;
   if (!isInstalled) return [{ label: "GET", variant: "primary", onPress: onInstall }];

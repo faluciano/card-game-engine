@@ -67,7 +67,7 @@ describe("getStoreActions", () => {
 
   it("shows a spinner label while installing", () => {
     const actions = getStoreActions({ ...base, installedVersion: null, installing: true });
-    expect(actions).toEqual([{ label: "...", variant: "disabled" }]);
+    expect(actions).toEqual([{ label: "...", variant: "busy" }]);
   });
 
   it("offers GET when not installed", () => {

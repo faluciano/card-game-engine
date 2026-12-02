@@ -274,8 +274,11 @@ const StoreCard = React.memo(function StoreCard({
       )}
       <Text style={styles.cardVersion}>v{game.version}</Text>
       <View style={styles.actionsRow}>
-        {actions.map((action) => (
-          <ActionButton key={action.label} action={action} gameName={game.name} />
+        {/* Keyed by slot, not label: GET → … → REMOVE must stay the same
+            button so the D-pad focus that pressed it stays on this card. */}
+        {actions.map((action, slot) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the slot is the button's identity; its label changes as the install progresses
+          <ActionButton key={slot} action={action} gameName={game.name} />
         ))}
       </View>
     </View>
@@ -292,22 +295,30 @@ function ActionButton({
   readonly gameName: string;
 }): React.JSX.Element {
   const isDisabled = action.variant === "disabled";
+  // A busy button looks disabled but stays focusable (a disabled Pressable
+  // drops focus), and pressing it does nothing.
+  const isBusy = action.variant === "busy";
   const isDanger = action.variant === "danger";
 
   return (
     <TVPressable
-      style={[styles.getButton, isDanger && styles.removeButton]}
+      style={[
+        styles.getButton,
+        isDanger && styles.removeButton,
+        isBusy && styles.getButtonDisabled,
+      ]}
       focusedStyle={isDanger ? styles.removeButtonFocused : styles.getButtonFocused}
       disabledStyle={styles.getButtonDisabled}
       onPress={action.onPress}
       disabled={isDisabled}
-      accessibilityLabel={`${action.label} ${gameName}`}
+      accessibilityLabel={isBusy ? `Installing ${gameName}` : `${action.label} ${gameName}`}
+      accessibilityState={{ busy: isBusy }}
     >
       <Text
         style={[
           styles.getLabel,
           isDanger && styles.removeLabel,
-          isDisabled && styles.getLabelDisabled,
+          (isDisabled || isBusy) && styles.getLabelDisabled,
         ]}
       >
         {action.label}
