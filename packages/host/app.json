@@ -4,10 +4,15 @@
     "slug": "card-game-engine",
     "version": "1.0.0",
     "orientation": "landscape",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "platforms": ["android"],
     "android": {
-      "package": "com.cardgameengine.host"
+      "package": "com.cardgameengine.host",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0d1117"
+      }
     },
     "plugins": [
       [
