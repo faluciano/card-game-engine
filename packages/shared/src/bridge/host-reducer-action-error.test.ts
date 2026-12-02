@@ -302,7 +302,21 @@ describe("action error feedback (host reducer)", () => {
   // ══════════════════════════════════════════════════════════════════
 
   describe("actionError timestamp", () => {
-    it("includes a recent timestamp on rejection", () => {
+    it("uses the host-stamped timestamp of a phone's action", () => {
+      const state = makeStartedGameState();
+      const currentPlayerIndex = state.engineState!.currentPlayerIndex;
+      const wrongPlayerId = state.engineState!.players[currentPlayerIndex === 0 ? 1 : 0]!.id;
+
+      const next = hostReducer(state, {
+        type: "GAME_ACTION",
+        action: { kind: "declare", playerId: wrongPlayerId, declaration: "end_turn" },
+        timestamp: 1_234,
+      });
+
+      expect(next.actionError!.timestamp).toBe(1_234);
+    });
+
+    it("falls back to the current time for an unstamped host dispatch", () => {
       const state = makeStartedGameState();
       const before = Date.now();
 

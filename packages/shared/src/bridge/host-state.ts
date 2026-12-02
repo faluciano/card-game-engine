@@ -91,7 +91,12 @@ export type HostAction =
   | { readonly type: "SELECT_RULESET"; readonly ruleset: CardGameRuleset }
   | { readonly type: "BACK_TO_PICKER" }
   | { readonly type: "START_GAME"; readonly seed?: number }
-  | { readonly type: "GAME_ACTION"; readonly action: CardGameAction }
+  | {
+      readonly type: "GAME_ACTION";
+      readonly action: CardGameAction;
+      /** Host clock (ms). CouchKit stamps it on every phone's action, overwriting any client value. */
+      readonly timestamp?: number;
+    }
   | { readonly type: "RESET_ROUND" }
   | { readonly type: "ADVANCE_PHASE" }
   | { readonly type: "STEP_PHASE" }

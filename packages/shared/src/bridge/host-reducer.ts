@@ -85,7 +85,7 @@ export function hostReducerImpl(state: HostGameState, action: HostAction): HostG
       return handleStartGame(state, action.seed ?? generateSeed());
 
     case "GAME_ACTION":
-      return handleGameAction(state, action.action);
+      return handleGameAction(state, action.action, action.timestamp ?? Date.now());
 
     case "RESET_ROUND":
       return handleInternalAction(state, "reset_round");
@@ -180,7 +180,16 @@ function handleStartGame(state: HostGameState, seed: number): HostGameState {
   };
 }
 
-function handleGameAction(state: HostGameState, action: CardGameAction): HostGameState {
+/**
+ * @param receivedAt - When the host received the action. CouchKit stamps
+ *   phone actions with the host clock; only a host dispatch, which carries
+ *   no stamp, falls back to `Date.now()`.
+ */
+function handleGameAction(
+  state: HostGameState,
+  action: CardGameAction,
+  receivedAt: number,
+): HostGameState {
   // Guard: only player moves may come from clients
   if (!CLIENT_ACTION_KINDS.has(action.kind)) return state;
 
@@ -194,9 +203,8 @@ function handleGameAction(state: HostGameState, action: CardGameAction): HostGam
     const playerId = "playerId" in action ? action.playerId : "unknown";
     return {
       ...state,
-      // Wall-clock time is fine here: it only keys the client's error toast
-      // and never feeds back into engine state.
-      actionError: { playerId, reason: result.reason, timestamp: Date.now() },
+      // Keys the client's error toast; it never feeds back into engine state.
+      actionError: { playerId, reason: result.reason, timestamp: receivedAt },
     };
   }
 

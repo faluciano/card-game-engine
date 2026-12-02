@@ -123,7 +123,13 @@ function GameClient({
     useGameClient<HostClientView, HostAction>({
       initialState: EMPTY_CLIENT_VIEW,
       name: playerName,
-      createTransport: createRelayTransport({ url: RELAY_URL, roomId }),
+      createTransport: createRelayTransport({
+        url: RELAY_URL,
+        roomId,
+        // The relay dropped one frame (too large, malformed) but kept the
+        // session. A move it carried times out as failed and shows a toast.
+        onRelayError: (code, message) => console.warn(`[relay] ${code}: ${message}`),
+      }),
       // A new code connects to the new room at once, with a fresh retry budget.
       connectionKey: roomId,
     });

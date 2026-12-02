@@ -90,18 +90,30 @@ function HostProvider({
 // ─── ServerErrorGate ───────────────────────────────────────────────
 
 /**
- * Guards against CouchKit server startup errors.
- * Shows an error overlay if the server failed to start; otherwise
- * renders children.
+ * Guards against CouchKit server startup errors: the static server that
+ * serves the controller page (`serverError`) and the game WebSocket server
+ * phones connect to (`wsError`, e.g. its port is taken). Either one makes
+ * the join QR code useless, so it is shown instead of the screens.
  */
 function ServerErrorGate({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
-  const { serverError } = useGameHost<HostGameState, HostAction>();
+  const { serverError, wsError } = useGameHost<HostGameState, HostAction>();
 
   if (serverError) {
     return (
       <View style={styles.center}>
         <Text style={styles.errorTitle}>Server Error</Text>
         <Text style={styles.errorBody}>{serverError.message}</Text>
+      </View>
+    );
+  }
+
+  if (wsError) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.errorTitle}>Game Server Error</Text>
+        <Text style={styles.errorBody}>
+          Phones cannot connect to this TV: {wsError.message}. Restart the app to try again.
+        </Text>
       </View>
     );
   }
