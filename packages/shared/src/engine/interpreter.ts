@@ -149,6 +149,28 @@ function commit(state: CardGameState, action: CardGameAction, now: () => number)
   };
 }
 
+/** Maps a phase's `turnOrder` setting to its initial `turnDirection`, or undefined if omitted. */
+function initialTurnDirectionForPhase(phase: PhaseDefinition): (1 | -1) | undefined {
+  switch (phase.turnOrder) {
+    case "clockwise":
+    case "fixed":
+      return 1;
+    case "counterclockwise":
+      return -1;
+    case undefined:
+      return undefined;
+  }
+}
+
+/**
+ * Effective turn direction in the current phase: `"fixed"` phases always
+ * advance in ascending seat order (`1`), ignoring any prior direction state.
+ */
+function effectiveTurnDirection(state: CardGameState, phaseMachine: PhaseMachine): 1 | -1 {
+  const phase = findPhase(phaseMachine, state.currentPhase);
+  return phase?.turnOrder === "fixed" ? 1 : state.turnDirection;
+}
+
 /** Moves to `phaseName`, resetting the per-phase turn counter and bumping the version. */
 function enterPhase(state: CardGameState, phaseName: string): CardGameState {
   return { ...state, currentPhase: phaseName, turnsTakenThisPhase: 0, version: state.version + 1 };
@@ -238,7 +260,7 @@ export function createInitialState(
     currentPhase: ruleset.phases[0]!.name,
     currentPlayerIndex: 0,
     turnNumber: 1,
-    turnDirection: 1,
+    turnDirection: initialTurnDirectionForPhase(ruleset.phases[0]!) ?? 1,
     scores: {},
     variables: getInitialVariables(ruleset.variables),
     stringVariables: getInitialStringVariables(ruleset.variables),
@@ -513,7 +535,7 @@ function handleEndTurn(
       ...state,
       currentPlayerIndex: nextPlayerIndex(
         state.currentPlayerIndex,
-        state.turnDirection,
+        effectiveTurnDirection(state, rt.phaseMachine),
         state.players.length,
       ),
       turnsTakenThisPhase: state.turnsTakenThisPhase + 1,
@@ -662,6 +684,10 @@ function enterCurrentPhaseAndRunAuto(state: CardGameState, rt: Runtime): CardGam
 
   for (let iterations = 0; iterations < MAX_PHASE_ITERATIONS; iterations++) {
     const phase = rt.phaseMachine.getPhase(current.currentPhase);
+    const phaseDirection = initialTurnDirectionForPhase(phase);
+    if (phaseDirection !== undefined && current.turnDirection !== phaseDirection) {
+      current = { ...current, turnDirection: phaseDirection };
+    }
     if (phase.onEnter && phase.onEnter.length > 0) {
       current = runHook(current, phase.onEnter, rt);
     }
@@ -722,7 +748,7 @@ function maybeAutoEndTurn(
         ...state,
         currentPlayerIndex: nextPlayerIndex(
           state.currentPlayerIndex,
-          state.turnDirection,
+          effectiveTurnDirection(state, phaseMachine),
           state.players.length,
         ),
         turnsTakenThisPhase: state.turnsTakenThisPhase + 1,
@@ -850,7 +876,7 @@ function applySingleEffect(draft: Draft, effect: EffectDescription, rt: Runtime)
       applyRevealAllEffect(draft, effect.params);
       return;
     case "end_turn":
-      applyEndTurnEffect(draft);
+      applyEndTurnEffect(draft, rt.phaseMachine);
       return;
     case "calculate_scores":
       applyCalculateScoresEffect(draft);
@@ -877,10 +903,10 @@ function applySingleEffect(draft: Draft, effect: EffectDescription, rt: Runtime)
       applyMoveRankEffect(draft, effect.params);
       return;
     case "reverse_turn_order":
-      applyReverseTurnOrderEffect(draft);
+      applyReverseTurnOrderEffect(draft, rt.phaseMachine);
       return;
     case "skip_next_player":
-      applySkipNextPlayerEffect(draft);
+      applySkipNextPlayerEffect(draft, rt.phaseMachine);
       return;
     case "set_next_player":
       applySetNextPlayerEffect(draft, effect.params);
@@ -1030,11 +1056,11 @@ function applyRevealAllEffect(draft: Draft, params: ZoneParams): void {
 /**
  * Advances currentPlayerIndex to the next player. Wraps around.
  */
-function applyEndTurnEffect(draft: Draft): void {
+function applyEndTurnEffect(draft: Draft, phaseMachine: PhaseMachine): void {
   const { state } = draft;
   state.currentPlayerIndex = nextPlayerIndex(
     state.currentPlayerIndex,
-    state.turnDirection,
+    effectiveTurnDirection(state, phaseMachine),
     state.players.length,
   );
   state.turnsTakenThisPhase += 1;
@@ -1264,8 +1290,11 @@ function applyMoveRankEffect(draft: Draft, params: MoveRankParams): void {
 
 /**
  * Reverses the turn direction. Clockwise becomes counterclockwise and vice versa.
+ * Ignored while the current phase has `turnOrder: "fixed"`.
  */
-function applyReverseTurnOrderEffect(draft: Draft): void {
+function applyReverseTurnOrderEffect(draft: Draft, phaseMachine: PhaseMachine): void {
+  const phase = findPhase(phaseMachine, draft.state.currentPhase);
+  if (phase?.turnOrder === "fixed") return;
   draft.state.turnDirection = draft.state.turnDirection === 1 ? -1 : 1;
 }
 
@@ -1273,11 +1302,11 @@ function applyReverseTurnOrderEffect(draft: Draft): void {
  * Skips the next player by advancing the current player index by one extra step
  * in the current turn direction.
  */
-function applySkipNextPlayerEffect(draft: Draft): void {
+function applySkipNextPlayerEffect(draft: Draft, phaseMachine: PhaseMachine): void {
   const { state } = draft;
   state.currentPlayerIndex = nextPlayerIndex(
     state.currentPlayerIndex,
-    state.turnDirection,
+    effectiveTurnDirection(state, phaseMachine),
     state.players.length,
   );
 }
