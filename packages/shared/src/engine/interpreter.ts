@@ -974,9 +974,21 @@ function applyShuffleEffect(draft: Draft, params: ZoneParams, rng: SeededRng): v
 }
 
 /**
+ * Remaining card capacity in `toZone` when transferring from `fromName`.
+ * Self-transfers (`fromName === toZone.definition.name`) do not change the
+ * zone's size, so they are unrestricted.
+ */
+function remainingCapacity(fromName: string, toZone: ZoneState): number {
+  if (fromName === toZone.definition.name || toZone.definition.maxCards === undefined) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return Math.max(0, toZone.definition.maxCards - toZone.cards.length);
+}
+
+/**
  * Deals cards from a source zone to all per-player target zones.
  * For each player zone matching the template (e.g., "hand:0", "hand:1"),
- * moves `count` cards from the source.
+ * moves up to `count` cards from the source, respecting each target zone's `maxCards`.
  * Also handles non-per-player zones (e.g., "dealer_hand").
  */
 function applyDealEffect(draft: Draft, params: TransferParams): void {
@@ -993,8 +1005,10 @@ function applyDealEffect(draft: Draft, params: TransferParams): void {
   const fromCards = [...fromZone.cards];
 
   for (const targetZone of targetZones) {
-    const cardsToMove = fromCards.splice(0, count);
     const existing = zones[targetZone]!;
+    const allowed = Math.min(count, remainingCapacity(from, existing));
+    if (allowed === 0) continue;
+    const cardsToMove = fromCards.splice(0, allowed);
     zones[targetZone] = { ...existing, cards: [...existing.cards, ...cardsToMove] };
   }
 
@@ -1003,7 +1017,7 @@ function applyDealEffect(draft: Draft, params: TransferParams): void {
 
 /**
  * Draws cards from a source zone to a target zone for the current player.
- * Resolves per-player zone names if needed.
+ * Resolves per-player zone names if needed and caps at target `maxCards`.
  */
 function applyDrawEffect(draft: Draft, params: TransferParams): void {
   const { from, to, count } = params;
@@ -1015,9 +1029,12 @@ function applyDrawEffect(draft: Draft, params: TransferParams): void {
   const target = draft.state.zones[targetName];
   if (!target) throw missingZoneError("draw", to);
 
+  const allowed = Math.min(count, remainingCapacity(from, target));
+  if (allowed === 0) return;
+
   const zones = draft.zones();
   const fromCards = [...fromZone.cards];
-  const drawnCards = fromCards.splice(0, count);
+  const drawnCards = fromCards.splice(0, allowed);
 
   zones[from] = { ...fromZone, cards: fromCards };
   appendCards(zones, targetName, drawnCards);
@@ -1167,13 +1184,19 @@ function applyCollectAllToEffect(draft: Draft, params: ZoneParams): void {
   const targetName = params.zone;
   const target = requireZone(draft, "collect_all_to", targetName);
 
+  let room = remainingCapacity("", target);
+  if (room === 0) return;
+
   const zones = draft.zones();
   const collected: Card[] = [];
 
   for (const [name, zone] of Object.entries(zones)) {
-    if (name === targetName) continue;
-    collected.push(...zone.cards.map((card) => ({ ...card, faceUp: false })));
-    zones[name] = { ...zone, cards: [] };
+    if (name === targetName || room === 0) continue;
+    const take = Math.min(zone.cards.length, room);
+    if (take === 0) continue;
+    collected.push(...zone.cards.slice(0, take).map((card) => ({ ...card, faceUp: false })));
+    zones[name] = { ...zone, cards: zone.cards.slice(take) };
+    room -= take;
   }
 
   zones[targetName] = { ...target, cards: [...target.cards, ...collected] };
@@ -1232,11 +1255,14 @@ function appendCards(
 function applyMoveTopEffect(draft: Draft, params: TransferParams): void {
   const { from, to, count } = params;
   const fromZone = requireZone(draft, "move_top", from);
-  requireZone(draft, "move_top", to);
+  const toZone = requireZone(draft, "move_top", to);
+
+  const allowed = Math.min(count, remainingCapacity(from, toZone));
+  if (allowed === 0) return;
 
   const zones = draft.zones();
   const fromCards = [...fromZone.cards];
-  const movedCards = fromCards.splice(0, count);
+  const movedCards = fromCards.splice(0, allowed);
 
   zones[from] = { ...fromZone, cards: fromCards };
   appendCards(zones, to, movedCards);
@@ -1256,36 +1282,53 @@ function applyFlipTopEffect(draft: Draft, params: FlipTopParams): void {
 }
 
 /**
- * Moves ALL cards from one zone to another.
- * Cards retain their faceUp state.
+ * Moves ALL cards from one zone to another, capped by the target's `maxCards`.
+ * Cards retain their faceUp state; any excess cards remain in the source zone.
  */
 function applyMoveAllEffect(draft: Draft, params: MoveAllParams): void {
   const { from, to } = params;
   const fromZone = requireZone(draft, "move_all", from);
-  requireZone(draft, "move_all", to);
+  const toZone = requireZone(draft, "move_all", to);
+
+  const room = remainingCapacity(from, toZone);
+  if (room === 0) return;
+
+  const take = Math.min(fromZone.cards.length, room);
+  const moved = fromZone.cards.slice(0, take);
+  const remaining = fromZone.cards.slice(take);
 
   const zones = draft.zones();
-  zones[from] = { ...fromZone, cards: [] };
-  appendCards(zones, to, fromZone.cards);
+  zones[from] = { ...fromZone, cards: remaining };
+  appendCards(zones, to, moved);
 }
 
 /**
- * Moves every card with the given rank from one zone to another.
- * Cards keep their relative order and faceUp state. No-op if no card
- * matches (nothing is lost — the cards simply stay where they are).
+ * Moves every card with the given rank from one zone to another, capped by
+ * the target's `maxCards`. Cards keep their relative order and faceUp state.
+ * No-op if no card matches or the target is already full.
  */
 function applyMoveRankEffect(draft: Draft, params: MoveRankParams): void {
   const { from, to, rank } = params;
   const fromZone = requireZone(draft, "move_rank", from);
-  requireZone(draft, "move_rank", to);
+  const toZone = requireZone(draft, "move_rank", to);
 
-  const matching = fromZone.cards.filter((card) => card.rank === rank);
-  if (matching.length === 0) return;
-  const remaining = fromZone.cards.filter((card) => card.rank !== rank);
+  const room = remainingCapacity(from, toZone);
+  if (room === 0) return;
+
+  const moved: Card[] = [];
+  const remaining: Card[] = [];
+  for (const card of fromZone.cards) {
+    if (card.rank === rank && moved.length < room) {
+      moved.push(card);
+    } else {
+      remaining.push(card);
+    }
+  }
+  if (moved.length === 0) return;
 
   const zones = draft.zones();
   zones[from] = { ...fromZone, cards: remaining };
-  appendCards(zones, to, matching);
+  appendCards(zones, to, moved);
 }
 
 /**
@@ -1335,12 +1378,19 @@ function applyCollectTrickEffect(draft: Draft, params: CollectTrickParams): void
   }
   if (sourceNames.length === 0) throw missingZoneError("collect_trick", `${zonePrefix}:*`);
 
+  let room = remainingCapacity("", target);
+  if (room === 0) return;
+
   const zones = draft.zones();
   const collected: Card[] = [];
   for (const name of sourceNames) {
+    if (name === targetName || room === 0) continue;
     const zone = zones[name]!;
-    collected.push(...zone.cards.map((card) => ({ ...card, faceUp: false })));
-    zones[name] = { ...zone, cards: [] };
+    const take = Math.min(zone.cards.length, room);
+    if (take === 0) continue;
+    collected.push(...zone.cards.slice(0, take).map((card) => ({ ...card, faceUp: false })));
+    zones[name] = { ...zone, cards: zone.cards.slice(take) };
+    room -= take;
   }
 
   zones[targetName] = { ...target, cards: [...target.cards, ...collected] };

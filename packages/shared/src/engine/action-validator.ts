@@ -9,6 +9,7 @@ import type {
   CardGameState,
   PhaseAction,
   PlayerId,
+  ZoneState,
 } from "../types/index";
 import {
   evaluateCondition,
@@ -77,6 +78,13 @@ function resolvePlayTarget(state: CardGameState, action: PhaseAction, playerInde
   return own in state.zones ? own : base;
 }
 
+/** Returns whether `zone` can accept `count` additional cards without exceeding `maxCards`. */
+function zoneHasRoom(zone: ZoneState, count: number): boolean {
+  return (
+    zone.definition.maxCards === undefined || zone.cards.length + count <= zone.definition.maxCards
+  );
+}
+
 /**
  * Returns the list of valid actions for a player in the current state.
  * Uses the current phase's action definitions and evaluates their
@@ -131,15 +139,17 @@ export function getValidActions(
     const ctx: EvalContext = { state, playerIndex, bindings, isAvailabilityCheck: true };
     // Conditions are parse-checked at ruleset load; an ExpressionError here
     // is a real runtime failure and propagates to the caller.
-    const enabled = action.condition ? evaluateCondition(action.condition, ctx) : true;
+    const targetZone =
+      action.name === "play_card" ? resolvePlayTarget(state, action, playerIndex) : undefined;
+    const targetZoneState = targetZone !== undefined ? state.zones[targetZone] : undefined;
+    const hasRoom = targetZoneState ? zoneHasRoom(targetZoneState, 1) : true;
+    const enabled = hasRoom && (action.condition ? evaluateCondition(action.condition, ctx) : true);
 
     result.push({
       actionName: action.name,
       label: action.label,
       enabled,
-      ...(action.name === "play_card"
-        ? { targetZone: resolvePlayTarget(state, action, playerIndex) }
-        : {}),
+      ...(targetZone !== undefined ? { targetZone } : {}),
       ...(action.params ? { params: action.params } : {}),
       ...(action.disabledHint ? { disabledHint: action.disabledHint } : {}),
     });
@@ -173,6 +183,12 @@ export function getPlayableCardIndices(
   // Find the play_card action in the current phase (none if the phase is unknown)
   const playCardAction = phase?.actions.find((a) => a.name === "play_card");
   if (!playCardAction) {
+    return [];
+  }
+
+  // No card is playable if the play_card target zone is already at maxCards
+  const targetZone = state.zones[resolvePlayTarget(state, playCardAction, playerIndex)];
+  if (targetZone && !zoneHasRoom(targetZone, 1)) {
     return [];
   }
 
@@ -413,7 +429,8 @@ function validatePlayCard(
   }
 
   // Verify toZone exists
-  if (!(action.toZone in state.zones)) {
+  const toZone = state.zones[action.toZone];
+  if (!toZone) {
     return { valid: false, reason: `Zone '${action.toZone}' not found` };
   }
 
@@ -428,6 +445,14 @@ function validatePlayCard(
     return {
       valid: false,
       reason: `Cannot play a card into zone '${action.toZone}'; cards are played to '${targetZone}'`,
+    };
+  }
+
+  if (!zoneHasRoom(toZone, 1)) {
+    const limit = toZone.definition.maxCards!;
+    return {
+      valid: false,
+      reason: `Zone '${action.toZone}' is full (max ${limit} ${limit === 1 ? "card" : "cards"})`,
     };
   }
 
@@ -471,9 +496,19 @@ function validateDrawCard(
     };
   }
 
-  // Verify toZone exists
-  if (!(action.toZone in state.zones)) {
+  // Verify toZone exists and has room for the drawn cards
+  const toZone = state.zones[action.toZone];
+  if (!toZone) {
     return { valid: false, reason: `Zone '${action.toZone}' not found` };
+  }
+
+  if (!zoneHasRoom(toZone, action.count)) {
+    const limit = toZone.definition.maxCards!;
+    const remaining = Math.max(0, limit - toZone.cards.length);
+    return {
+      valid: false,
+      reason: `Zone '${action.toZone}' can accept at most ${remaining} more card(s) (max ${limit}), requested ${action.count}`,
+    };
   }
 
   return { valid: true };
