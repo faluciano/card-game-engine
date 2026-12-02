@@ -1,11 +1,15 @@
 // ─── Connecting Screen ─────────────────────────────────────────────
-// Shows spinner and connection status while connecting to the TV host.
+// Shows spinner and connection status until this phone has joined. While
+// disconnected it offers a manual reconnect: couch-kit stops retrying after
+// its budget, and a spinner alone would then wait forever.
 
 import type React from "react";
 import type { CSSProperties } from "react";
+import { canReconnect, type ClientStatus } from "../lib/connection-view.js";
 
 interface ConnectingScreenProps {
-  readonly status: "connecting" | "connected" | "disconnected" | "error";
+  readonly status: ClientStatus;
+  readonly onReconnect: () => void;
 }
 
 const containerStyle: CSSProperties = {
@@ -40,21 +44,43 @@ const subtitleStyle: CSSProperties = {
   animation: "pulse 1.5s ease-in-out infinite",
 };
 
-const STATUS_TEXT: Record<ConnectingScreenProps["status"], string> = {
+const buttonStyle: CSSProperties = {
+  marginTop: 20,
+  fontSize: 16,
+  fontWeight: 600,
+  padding: "12px 24px",
+  minHeight: 44,
+  borderRadius: 12,
+  border: "none",
+  backgroundColor: "var(--color-accent)",
+  color: "white",
+  cursor: "pointer",
+};
+
+const STATUS_TEXT: Record<ClientStatus, string> = {
   connecting: "Connecting to TV...",
   connected: "Joining game...",
   disconnected: "Connection lost",
   error: "Connection error",
 };
 
-export function ConnectingScreen({ status }: ConnectingScreenProps): React.JSX.Element {
-  const isRetrying = status === "disconnected" || status === "error";
+export function ConnectingScreen({
+  status,
+  onReconnect,
+}: ConnectingScreenProps): React.JSX.Element {
+  const isDisconnected = canReconnect(status);
 
   return (
-    <div style={containerStyle}>
-      <div style={spinnerStyle} />
+    <div style={containerStyle} role="status" aria-live="polite">
+      {!isDisconnected && <div style={spinnerStyle} />}
       <p style={titleStyle}>{STATUS_TEXT[status]}</p>
-      {isRetrying && <p style={subtitleStyle}>Reconnecting...</p>}
+      {isDisconnected ? (
+        <button type="button" style={buttonStyle} onClick={onReconnect}>
+          Reconnect
+        </button>
+      ) : (
+        status === "connecting" && <p style={subtitleStyle}>Make sure you're on the TV's Wi-Fi</p>
+      )}
     </div>
   );
 }

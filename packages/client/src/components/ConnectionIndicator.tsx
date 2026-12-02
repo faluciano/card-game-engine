@@ -1,13 +1,16 @@
 // ─── Connection Indicator ──────────────────────────────────────────
-// Persistent connection health dot. Shows green when connected,
-// yellow with pulse when reconnecting, red when disconnected.
+// Persistent connection health dot over the game. Shows green when
+// connected, yellow with pulse when reconnecting, and red when disconnected,
+// when it also becomes a "Reconnect" button.
 
 import type React from "react";
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
+import { canReconnect, type ClientStatus } from "../lib/connection-view.js";
 
 interface ConnectionIndicatorProps {
-  readonly status: "connecting" | "connected" | "disconnected" | "error";
+  readonly status: ClientStatus;
+  readonly onReconnect: () => void;
 }
 
 const containerStyle: CSSProperties = {
@@ -56,17 +59,29 @@ const labelStyle: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
+const buttonStyle: CSSProperties = {
+  ...containerStyle,
+  pointerEvents: "auto",
+  border: "1px solid #dc3545",
+  minHeight: 32,
+  cursor: "pointer",
+  fontFamily: "inherit",
+};
+
 const STATUS_CONFIG: Record<
-  ConnectionIndicatorProps["status"],
+  ClientStatus,
   { readonly dotStyle: CSSProperties; readonly label: string | null }
 > = {
   connected: { dotStyle: greenDotStyle, label: null },
   connecting: { dotStyle: yellowDotStyle, label: "Reconnecting…" },
-  disconnected: { dotStyle: redDotStyle, label: "Disconnected" },
-  error: { dotStyle: redDotStyle, label: "Connection error" },
+  disconnected: { dotStyle: redDotStyle, label: "Disconnected · Reconnect" },
+  error: { dotStyle: redDotStyle, label: "Connection error · Reconnect" },
 };
 
-export function ConnectionIndicator({ status }: ConnectionIndicatorProps): React.JSX.Element {
+export function ConnectionIndicator({
+  status,
+  onReconnect,
+}: ConnectionIndicatorProps): React.JSX.Element {
   const [dimmed, setDimmed] = useState(false);
 
   useEffect(() => {
@@ -80,6 +95,15 @@ export function ConnectionIndicator({ status }: ConnectionIndicatorProps): React
   }, [status]);
 
   const { dotStyle, label } = STATUS_CONFIG[status];
+
+  if (canReconnect(status)) {
+    return (
+      <button type="button" style={buttonStyle} onClick={onReconnect}>
+        <span style={dotStyle} />
+        <span style={labelStyle}>{label}</span>
+      </button>
+    );
+  }
 
   return (
     <div style={{ ...containerStyle, opacity: dimmed ? 0.4 : 1 }}>
