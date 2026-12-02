@@ -104,6 +104,12 @@ export interface PhaseAction {
   readonly playTo?: string;
   /** Parameters the player supplies with this declare, read via `get_param()`. */
   readonly params?: Readonly<Record<string, ActionParamSpec>>;
+  /**
+   * Shown to the player while the action is disabled, to explain the rule
+   * behind it (e.g. "Draw only when you have no card to play"). A disabled
+   * button with no reason reads as broken.
+   */
+  readonly disabledHint?: string;
 }
 
 export interface PhaseDefinition {

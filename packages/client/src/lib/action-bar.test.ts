@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { CardInstanceId, Player, PlayerId, ValidAction } from "@card-engine/shared";
 import {
   buildGameAction,
+  disabledActionHints,
   hasCardSelectionAction,
   hasPlayCardAction,
   isSuitPickerPhase,
@@ -129,5 +130,32 @@ describe("buildGameAction", () => {
   it("refuses a declare while a param is missing", () => {
     expect(buildGameAction(ASK, PLAYER, null, 2)).toBeNull();
     expect(buildGameAction(ASK, PLAYER, SELECTED)).toBeNull();
+  });
+});
+
+describe("disabledActionHints", () => {
+  const DRAW: ValidAction = {
+    ...action("draw", false),
+    disabledHint: "You can only draw when you have no card to play.",
+  };
+
+  it("explains a disabled action whose ruleset gives a reason", () => {
+    expect(disabledActionHints([PLAY_CARD, DRAW], false)).toEqual([
+      "You can only draw when you have no card to play.",
+    ]);
+  });
+
+  it("says nothing for an enabled action or one without a hint", () => {
+    expect(
+      disabledActionHints([{ ...DRAW, enabled: true }, action("stand", false)], false),
+    ).toEqual([]);
+  });
+
+  it("says nothing while a move is in flight", () => {
+    expect(disabledActionHints([DRAW], true)).toEqual([]);
+  });
+
+  it("shows a shared hint once", () => {
+    expect(disabledActionHints([DRAW, { ...DRAW, actionName: "draw_two" }], false)).toHaveLength(1);
   });
 });

@@ -3,7 +3,7 @@
   "meta": {
     "name": "Crazy Eights",
     "slug": "crazy-eights",
-    "version": "2.1.1",
+    "version": "2.2.0",
     "author": "faluciano",
     "players": {
       "min": 2,
@@ -97,6 +97,7 @@
         {
           "name": "draw",
           "label": "Draw Card",
+          "disabledHint": "You can only draw when you have no card to play.",
           "condition": "count_rank(current_player.hand, \"8\") == 0 && (get_str_var(\"active_suit\") == \"\" && !has_playable_card(current_player.hand, discard) || get_str_var(\"active_suit\") != \"\" && !has_card_matching_suit(current_player.hand, get_str_var(\"active_suit\")))",
           "effect": ["draw(draw_pile, current_player.hand, 1)", "end_turn()"]
         }
