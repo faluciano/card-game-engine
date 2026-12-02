@@ -82,6 +82,13 @@ export function useGameOrchestrator(
           stepCountRef.current += 1;
           dispatch({ type: "STEP_PHASE" });
         }, STEP_INTERVAL_MS);
+      } else {
+        // The ruleset's onStep never satisfies the phase's transition. The
+        // table stops here; say why rather than freeze silently.
+        console.error(
+          `[GameOrchestrator] Stopped pacing phase "${engineState.currentPhase}" after ` +
+            `${MAX_STEPS_PER_PHASE} steps: its transitions never fired. Check the ruleset's onStep.`,
+        );
       }
 
       return () => {
