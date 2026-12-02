@@ -1,7 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { RelayDisplayHost, type RelayDisplayStatus } from "@couch-kit/display";
+import { RelayDisplayHost, RelayError, type RelayDisplayStatus } from "@couch-kit/display";
 import { createHostRuntimeConfig, type HostGameState, type HostAction } from "@card-engine/shared";
-import { colors, useRulesetSync, useSyncErrorNotice } from "@card-engine/host-core";
+import {
+  colors,
+  describeRoomClosure,
+  useRulesetSync,
+  useSyncErrorNotice,
+  type RoomClosureFacts,
+} from "@card-engine/host-core";
 import { ScreenRouter } from "./ScreenRouter.js";
 import { RoomStatusBanner } from "./components/RoomStatusBanner.js";
 import { rulesetStore } from "./storage/web-ruleset-store.js";
@@ -25,11 +31,29 @@ function DisplayRoom({ onNewRoom }: { readonly onNewRoom: () => void }): React.J
   // code is already taken — so it arrives a round trip after connecting.
   const [roomId, setRoomId] = useState<string | null>(null);
   const [status, setStatus] = useState<RelayDisplayStatus>("connecting");
+  // How the room ended, for the banner: a refused or unreachable relay, a
+  // room taken over by another tab, and an expired room need different words.
+  const [closure, setClosure] = useState<RoomClosureFacts>({
+    wasOpen: false,
+    errorCode: null,
+    errorMessage: null,
+  });
   const [display] = useState(() => {
     const display = new RelayDisplayHost<HostGameState, HostAction>({
       url: RELAY_URL,
       onRoomCode: setRoomId,
-      onStatusChange: setStatus,
+      onStatusChange: (next) => {
+        setStatus(next);
+        if (next === "open") setClosure((c) => (c.wasOpen ? c : { ...c, wasOpen: true }));
+      },
+      onError: (error) => {
+        console.error("[display]", error);
+        setClosure((c) => ({
+          ...c,
+          errorCode: error instanceof RelayError ? error.code : null,
+          errorMessage: error.message,
+        }));
+      },
       // Reducer, action guard and per-player projection: see createHostRuntimeConfig.
       ...createHostRuntimeConfig(),
     });
@@ -61,7 +85,11 @@ function DisplayRoom({ onNewRoom }: { readonly onNewRoom: () => void }): React.J
         fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
       }}
     >
-      <RoomStatusBanner status={status} onNewRoom={onNewRoom} />
+      <RoomStatusBanner
+        status={status}
+        closedMessage={describeRoomClosure(closure)}
+        onNewRoom={onNewRoom}
+      />
       <ScreenRouter state={state} dispatch={display.dispatch} joinUrl={joinUrl} roomId={roomId} />
       {syncNotice !== null && (
         <div
