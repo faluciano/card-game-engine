@@ -66,6 +66,14 @@ export {
   type CardTransitionKind,
   type ZoneCardSnapshot,
 } from "./card-transitions";
+export {
+  extractArenaClash,
+  filterSeatZones,
+  seatSpotlightTarget,
+  type ArenaClashCard,
+  type SpotlightPoint,
+  type TableArenaClash,
+} from "./table-arena";
 export { describeJoinUrl, type JoinUrlView } from "./join-url";
 export { describeJoinedPlayers } from "./joined-players";
 export { describeRoomClosure, type RoomClosureFacts } from "./room-closure";
