@@ -53,6 +53,13 @@ export const styles = {
     fontSize: 18,
     lineHeight: 1.45,
   },
+  joinedPlayers: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: 600,
+    marginTop: 8,
+    maxWidth: 280,
+  },
   tabPanel: {
     flex: 1,
     display: "flex",

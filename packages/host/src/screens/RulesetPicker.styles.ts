@@ -34,6 +34,13 @@ export const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 26,
   },
+  joinedPlayers: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "600",
+    marginTop: 8,
+    maxWidth: 280,
+  },
   listContent: {
     paddingBottom: 48,
   },
