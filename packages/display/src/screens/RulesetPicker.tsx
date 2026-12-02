@@ -16,6 +16,7 @@ import {
   type PickerTab,
   type RulesetItem,
   type StoreGameModel,
+  describeJoinedPlayers,
 } from "@card-engine/host-core";
 import { Button } from "../components/Button.js";
 import { ImportModal } from "../components/ImportModal.js";
@@ -47,10 +48,16 @@ export function RulesetPicker({
         <h1 style={styles.title}>CHOOSE A GAME</h1>
         <div style={styles.qrSection}>
           <JoinPanel joinUrl={joinUrl} roomId={roomId} size={120} />
-          <div style={styles.qrHint}>
-            Scan to connect
-            <br />
-            your phone
+          <div>
+            <div style={styles.qrHint}>
+              Scan to connect
+              <br />
+              your phone
+            </div>
+            {/* Phones can join from here; say so, or the screen looks empty. */}
+            <div role="status" style={styles.joinedPlayers}>
+              {describeJoinedPlayers(state.players)}
+            </div>
           </div>
         </div>
       </div>

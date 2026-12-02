@@ -19,6 +19,7 @@ import {
   type RulesetItem,
   type StoreAction,
   type StoreGameModel,
+  describeJoinedPlayers,
 } from "@card-engine/host-core";
 import { ImportModal } from "../components/ImportModal";
 import { QRDisplay } from "../components/QRDisplay";
@@ -56,7 +57,13 @@ export function RulesetPicker(): React.JSX.Element {
         </Text>
         <View style={styles.qrSection}>
           <QRDisplay url={serverUrl} size={100} />
-          <Text style={styles.qrHint}>Scan to connect{"\n"}your phone</Text>
+          <View>
+            <Text style={styles.qrHint}>Scan to connect{"\n"}your phone</Text>
+            {/* Phones can join from here; say so, or the TV looks empty. */}
+            <Text style={styles.joinedPlayers} accessibilityLiveRegion="polite">
+              {describeJoinedPlayers(state.players)}
+            </Text>
+          </View>
         </View>
       </View>
 
