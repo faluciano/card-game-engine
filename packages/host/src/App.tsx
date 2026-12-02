@@ -11,7 +11,7 @@ import { GameHostProvider, useExtractAssets, useGameHost } from "@couch-kit/host
 import type { AssetManifest } from "@couch-kit/host";
 import { createHostRuntimeConfig } from "@card-engine/shared";
 import type { HostAction, HostGameState } from "@card-engine/shared";
-import { colors, useRulesetSync } from "@card-engine/host-core";
+import { colors, useRulesetSync, useSyncErrorNotice } from "@card-engine/host-core";
 import { rulesetStore } from "./storage";
 import { RulesetPicker } from "./screens/RulesetPicker";
 import { Lobby } from "./screens/Lobby";
@@ -132,9 +132,28 @@ function ScreenRouter(): React.JSX.Element {
   const { state, dispatch } = useGameHost<HostGameState, HostAction>();
 
   // ── Side-effect hooks ──────────────────────────────────────────
-  useRulesetSync(rulesetStore, state, dispatch);
+  // A phone's failed install (a rejected file, a full disk) would otherwise
+  // just flip its button back to "Get"; the TV says why for a few seconds.
+  const syncNotice = useSyncErrorNotice(useRulesetSync(rulesetStore, state, dispatch));
 
-  switch (state.screen.tag) {
+  return (
+    <View style={styles.root}>
+      <CurrentScreen tag={state.screen.tag} />
+      {syncNotice !== null && (
+        <View style={styles.notice} accessibilityLiveRegion="polite">
+          <Text style={styles.noticeText}>{syncNotice}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function CurrentScreen({
+  tag,
+}: {
+  readonly tag: HostGameState["screen"]["tag"];
+}): React.JSX.Element {
+  switch (tag) {
     case "ruleset_picker":
       return <RulesetPicker />;
     case "lobby":
@@ -183,6 +202,22 @@ const styles = StyleSheet.create({
     fontSize: 36,
     fontWeight: "700",
     marginBottom: 16,
+  },
+  notice: {
+    position: "absolute",
+    left: 48,
+    right: 48,
+    bottom: 32,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceRaised,
+    borderLeftWidth: 6,
+    borderLeftColor: colors.danger,
+  },
+  noticeText: {
+    color: colors.text,
+    fontSize: 22,
   },
   errorBody: {
     color: colors.textMuted,
