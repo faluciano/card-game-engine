@@ -211,7 +211,7 @@ const ZoneDisplay = React.memo(function ZoneDisplay({
         ) : mode === "discard" ? (
           <DiscardPile topCard={cards[0]!} count={cards.length} />
         ) : mode === "stack" ? (
-          <StackedDeck />
+          <StackedDeck count={cards.length} />
         ) : mode === "top_only" ? (
           <>
             <FlippableCardView card={cards[0]!} />
@@ -229,7 +229,11 @@ const ZoneDisplay = React.memo(function ZoneDisplay({
 
 // ─── Stacked Deck (collapsed face-down pile) ──────────────────────
 
-const StackedDeck = React.memo(function StackedDeck(): React.JSX.Element {
+const StackedDeck = React.memo(function StackedDeck({
+  count,
+}: {
+  readonly count: number;
+}): React.JSX.Element {
   return (
     <div style={styles.stackedDeck}>
       {/* Bottom shadow card */}
@@ -239,6 +243,10 @@ const StackedDeck = React.memo(function StackedDeck(): React.JSX.Element {
       {/* Top card */}
       <div style={{ ...styles.card, ...styles.cardBack, ...styles.stackTop }}>
         <div style={styles.cardBackFrame} />
+      </div>
+      {/* Count badge: how many cards the backs stand for */}
+      <div style={styles.stackBadge}>
+        <span style={styles.stackBadgeText}>{count}</span>
       </div>
     </div>
   );

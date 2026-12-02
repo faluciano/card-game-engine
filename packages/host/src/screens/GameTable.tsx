@@ -13,9 +13,13 @@ import {
   DEAL_DURATION_MS,
   DEAL_SLIDE_OFFSET,
   FLIP_DURATION_MS,
+  TABLE_CARD_WIDTH,
   cardInkColor,
+  fanStep,
+  fitScale,
   formatZoneName,
   getCappedCardList,
+  playerGridColumns,
   resolveTableBack,
   suitSymbol,
   useFlipOnReveal,
@@ -71,13 +75,17 @@ export function GameTable(): React.JSX.Element {
     <View style={[styles.container, { backgroundColor: model.tableColor }]}>
       <StatusBar model={model.statusBar} />
 
-      <View style={styles.tableLayout}>
-        {model.showSharedSection && (
-          <SharedZones zones={model.sharedZones} activeSuit={model.activeSuit} />
-        )}
-        <PlayerZones sections={model.playerSections} />
-        <ScoreBoard rows={model.scoreRows} />
-      </View>
+      {/* A TV cannot scroll: the table is laid out at its natural height and
+          scaled down to fit when the players need more room than the screen. */}
+      <FitToScreen>
+        <View style={styles.tableLayout}>
+          {model.showSharedSection && (
+            <SharedZones zones={model.sharedZones} activeSuit={model.activeSuit} />
+          )}
+          <PlayerZones sections={model.playerSections} />
+          <ScoreBoard rows={model.scoreRows} />
+        </View>
+      </FitToScreen>
 
       {model.overlay && <ResultsOverlay overlay={model.overlay} onBackToMenu={model.backToMenu} />}
       {isAskingToEnd && !isShowingResults && (
@@ -128,6 +136,34 @@ function EndGamePrompt({
   );
 }
 
+// ─── Fit To Screen ─────────────────────────────────────────────────
+
+/**
+ * Lays its child out at natural height and scales it down (from the top
+ * centre) until it fits the space left under the status bar. `onLayout`
+ * reports untransformed sizes, so the scale never feeds back into the
+ * measurement.
+ */
+function FitToScreen({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+  const [availableHeight, setAvailableHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const scale = fitScale(availableHeight, contentHeight);
+
+  return (
+    <View
+      style={styles.fitViewport}
+      onLayout={(e) => setAvailableHeight(e.nativeEvent.layout.height)}
+    >
+      <View
+        style={[styles.fitContent, { transform: [{ scale }] }]}
+        onLayout={(e) => setContentHeight(e.nativeEvent.layout.height)}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
 // ─── Status Bar ────────────────────────────────────────────────────
 
 const StatusBar = React.memo(function StatusBar({
@@ -157,7 +193,7 @@ const SharedZones = React.memo(function SharedZones({
   readonly activeSuit: ActiveSuitModel | null;
 }): React.JSX.Element {
   return (
-    <View style={styles.section}>
+    <View style={styles.sectionFitted}>
       <Text style={styles.sectionTitle}>TABLE</Text>
       <View style={styles.zonesRow}>
         {zones.map((view) => (
@@ -176,53 +212,103 @@ const PlayerZones = React.memo(function PlayerZones({
 }: {
   readonly sections: readonly PlayerSectionModel[];
 }): React.JSX.Element | null {
+  // Players sit side by side (two rows beyond four) so every panel — the
+  // current player's above all — is on screen; a TV cannot scroll.
+  const columns = playerGridColumns(sections.length);
+  const panelWidth = `${100 / columns}%` as const;
+
   if (sections.length === 0) return null;
 
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>PLAYERS</Text>
-      {sections.map(({ player, zoneViews, isCurrentTurn, score, initial }) => (
-        <View
-          key={player.id}
-          style={[styles.playerSection, isCurrentTurn && styles.playerSectionActive]}
-        >
-          <View style={styles.playerHeader}>
-            <View style={[styles.avatar, isCurrentTurn && styles.avatarActive]}>
-              <Text style={[styles.avatarText, isCurrentTurn && styles.avatarTextActive]}>
-                {initial}
-              </Text>
-            </View>
-            <Text style={[styles.playerLabel, isCurrentTurn && styles.playerLabelActive]}>
-              {player.name}
-            </Text>
-            {score !== null && (
-              <View style={styles.scoreChip}>
-                <Text style={styles.scoreChipText}>{score}</Text>
-              </View>
-            )}
-            {isCurrentTurn && (
-              <View style={styles.turnBadge}>
-                <Text style={styles.turnBadgeText}>TURN</Text>
-              </View>
-            )}
-          </View>
-          <View style={styles.zonesRow}>
-            {zoneViews.map((view) => (
-              <ZoneDisplay key={view.name} view={view} />
-            ))}
-          </View>
-        </View>
-      ))}
+      <View style={styles.playerGrid}>
+        {sections.map((section) => (
+          <PlayerPanel key={section.player.id} section={section} width={panelWidth} />
+        ))}
+      </View>
     </View>
   );
 });
+
+// ─── Player Panel ──────────────────────────────────────────────────
+
+const PlayerPanel = React.memo(function PlayerPanel({
+  section,
+  width,
+}: {
+  readonly section: PlayerSectionModel;
+  readonly width: `${number}%`;
+}): React.JSX.Element {
+  const { player, zoneViews, isCurrentTurn, score, initial } = section;
+  // Measured so a fanned hand can overlap its cards to fit the panel.
+  const [panelWidth, setPanelWidth] = useState<number | null>(null);
+  const rowWidth =
+    panelWidth === null
+      ? undefined
+      : Math.max(
+          TABLE_CARD_WIDTH,
+          (panelWidth - PANEL_CHROME - ZONE_GAP * (zoneViews.length - 1)) /
+            Math.max(zoneViews.length, 1) -
+            ZONE_CHROME,
+        );
+
+  return (
+    <View style={[styles.playerCell, { width }]}>
+      <View
+        onLayout={(e) => setPanelWidth(e.nativeEvent.layout.width)}
+        style={[styles.playerSection, isCurrentTurn && styles.playerSectionActive]}
+      >
+        <View style={styles.playerHeader}>
+          <View style={[styles.avatar, isCurrentTurn && styles.avatarActive]}>
+            <Text style={[styles.avatarText, isCurrentTurn && styles.avatarTextActive]}>
+              {initial}
+            </Text>
+          </View>
+          <Text
+            style={[styles.playerLabel, isCurrentTurn && styles.playerLabelActive]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {player.name}
+          </Text>
+          {score !== null && (
+            <View style={styles.scoreChip}>
+              <Text style={styles.scoreChipText}>{score}</Text>
+            </View>
+          )}
+          {isCurrentTurn && (
+            <View style={styles.turnBadge}>
+              <Text style={styles.turnBadgeText}>TURN</Text>
+            </View>
+          )}
+        </View>
+        <View style={styles.zonesRow}>
+          {zoneViews.map((view) => (
+            <ZoneDisplay key={view.name} view={view} rowWidth={rowWidth} />
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+});
+
+/** Horizontal padding + border around a player panel's zones, in dp. */
+const PANEL_CHROME = 2 * (8 + 1);
+/** Gap between zones in a row (styles.zonesRow), in dp. */
+const ZONE_GAP = 20;
+/** Horizontal padding + border inside a zone box (styles.zone), in dp. */
+const ZONE_CHROME = 2 * (10 + 2);
 
 // ─── Zone Display ──────────────────────────────────────────────────
 
 const ZoneDisplay = React.memo(function ZoneDisplay({
   view,
+  rowWidth,
 }: {
   readonly view: ZoneViewModel;
+  /** Width a fanned row must fit; cards overlap to fit it. Unbounded when absent. */
+  readonly rowWidth?: number;
 }): React.JSX.Element {
   const { cards, mode, newCardStartIndex, toggleExpanded } = useZoneModel(
     view.name,
@@ -255,7 +341,7 @@ const ZoneDisplay = React.memo(function ZoneDisplay({
         ) : mode === "discard" ? (
           <DiscardPile topCard={cards[0]!} count={cards.length} />
         ) : mode === "stack" ? (
-          <StackedDeck />
+          <StackedDeck count={cards.length} />
         ) : mode === "top_only" ? (
           <>
             <FlippableCardView card={cards[0]!} />
@@ -264,7 +350,7 @@ const ZoneDisplay = React.memo(function ZoneDisplay({
             </View>
           </>
         ) : (
-          <CappedCardList cards={cards} newCardStartIndex={newCardStartIndex} />
+          <CappedCardList cards={cards} newCardStartIndex={newCardStartIndex} rowWidth={rowWidth} />
         )}
       </View>
     </TVPressable>
@@ -273,7 +359,11 @@ const ZoneDisplay = React.memo(function ZoneDisplay({
 
 // ─── Stacked Deck (collapsed face-down pile) ──────────────────────
 
-const StackedDeck = React.memo(function StackedDeck(): React.JSX.Element {
+const StackedDeck = React.memo(function StackedDeck({
+  count,
+}: {
+  readonly count: number;
+}): React.JSX.Element {
   return (
     <View style={styles.stackedDeck}>
       {/* Bottom shadow card */}
@@ -283,6 +373,10 @@ const StackedDeck = React.memo(function StackedDeck(): React.JSX.Element {
       {/* Top card */}
       <View style={[styles.card, styles.cardBack, styles.stackTop]}>
         <View style={styles.cardBackFrame} />
+      </View>
+      {/* Count badge: how many cards the backs stand for */}
+      <View style={styles.stackBadge}>
+        <Text style={styles.stackBadgeText}>{count}</Text>
       </View>
     </View>
   );
@@ -340,11 +434,32 @@ const ActiveSuitIndicator = React.memo(function ActiveSuitIndicator({
 function CappedCardList({
   cards,
   newCardStartIndex,
+  rowWidth,
 }: {
   readonly cards: readonly Card[];
   readonly newCardStartIndex: number;
+  readonly rowWidth?: number;
 }): React.JSX.Element {
   const { hiddenCount, cards: visible } = getCappedCardList(cards, newCardStartIndex);
+  // In a player panel the row must fit its share of the panel: overlap the
+  // cards rather than wrap onto rows the screen has no room for.
+  const step = rowWidth === undefined ? null : fanStep(visible.length, rowWidth);
+  const overlap = step === null ? 0 : step - TABLE_CARD_WIDTH;
+
+  const cardViews = visible.map(({ card, isNew, dealDelay }, i) => {
+    const view = isNew ? (
+      <AnimatedCardView key={card.id} card={card} delay={dealDelay} />
+    ) : (
+      <FlippableCardView key={card.id} card={card} />
+    );
+    return step === null ? (
+      <React.Fragment key={card.id}>{view}</React.Fragment>
+    ) : (
+      <View key={card.id} style={i === 0 ? undefined : { marginLeft: overlap }}>
+        {view}
+      </View>
+    );
+  });
 
   return (
     <>
@@ -353,13 +468,7 @@ function CappedCardList({
           <Text style={styles.moreIndicatorText}>+{hiddenCount} more</Text>
         </View>
       )}
-      {visible.map(({ card, isNew, dealDelay }) =>
-        isNew ? (
-          <AnimatedCardView key={card.id} card={card} delay={dealDelay} />
-        ) : (
-          <FlippableCardView key={card.id} card={card} />
-        ),
-      )}
+      {step === null ? cardViews : <View style={styles.fannedRow}>{cardViews}</View>}
     </>
   );
 }
@@ -484,7 +593,7 @@ const ScoreBoard = React.memo(function ScoreBoard({
   if (rows.length === 0) return null;
 
   return (
-    <View style={styles.section}>
+    <View style={styles.sectionFitted}>
       <Text style={styles.sectionTitle}>SCORES</Text>
       <View style={styles.scoreBoard}>
         {rows.map(({ key, label, score }) => (

@@ -48,22 +48,36 @@ export const styles = StyleSheet.create({
     marginLeft: "auto",
   },
 
-  // Table layout
-  tableLayout: {
+  // Table layout: natural height inside FitToScreen, which scales it to fit.
+  fitViewport: {
     flex: 1,
+    overflow: "hidden",
+  },
+  fitContent: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    transformOrigin: "top",
+  },
+  tableLayout: {
     alignItems: "center",
-    justifyContent: "space-between",
-    padding: 20,
-    paddingBottom: 20,
+    padding: 16,
   },
 
   // Sections
   section: {
-    flex: 1,
     width: "100%",
     maxWidth: 1280,
     alignItems: "center",
     marginBottom: 12,
+  },
+  /** A section that takes only the height it needs, leaving the rest to the players. */
+  sectionFitted: {
+    width: "100%",
+    maxWidth: 1280,
+    alignItems: "center",
+    marginBottom: 8,
   },
   sectionTitle: {
     color: colors.textDim,
@@ -270,6 +284,19 @@ export const styles = StyleSheet.create({
   },
 
   // Player sections
+  playerGrid: {
+    width: "100%",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+  },
+  playerCell: {
+    paddingHorizontal: 4,
+  },
+  /** Overlapped cards: no gap, each card shifted left by a negative margin. */
+  fannedRow: {
+    flexDirection: "row",
+  },
   playerSection: {
     width: "100%",
     marginBottom: 8,
@@ -315,6 +342,7 @@ export const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 22,
     fontWeight: "600",
+    flexShrink: 1,
   },
   playerLabelActive: {
     color: colors.textBright,
@@ -348,20 +376,23 @@ export const styles = StyleSheet.create({
   },
 
   // Score board
+  /** One wrapping row of name + score chips, so scores never push the players off screen. */
   scoreBoard: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 12,
     backgroundColor: colors.tableSurface,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.tableBorder,
-    padding: 12,
-    minWidth: 420,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
   },
   scoreRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 5,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.tableBorder,
+    alignItems: "baseline",
+    gap: 8,
   },
   scoreName: {
     color: colors.text,

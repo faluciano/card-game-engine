@@ -23,7 +23,12 @@ const RED_SUITS: ReadonlySet<string> = new Set(["hearts", "diamonds"]);
 /** Maximum face-up cards rendered before showing a "+N more" indicator. */
 export const MAX_VISIBLE_CARDS = 12;
 
-/** Threshold above which an all-face-down zone collapses to a stacked icon. */
+/**
+ * Threshold above which a mixed (partly face-up) zone collapses to its top
+ * card. An all-face-down zone collapses as soon as it holds two cards: the
+ * room learns nothing from a row of identical backs, and on a TV they cost
+ * the space every player's panel needs.
+ */
 export const STACK_COLLAPSE_THRESHOLD = 6;
 
 /** Deal-in animation: per-card stagger and slide/fade duration. */
@@ -262,12 +267,53 @@ export function getTableZone(engineState: CardGameState, zoneName: string): Zone
   return cards.every((card, i) => card === zone.cards[i]) ? zone : { ...zone, cards };
 }
 
+// ─── Fitting the table on screen ───────────────────────────────────
+
+/** Card size and gap on the TV table, in dp. */
+export const TABLE_CARD_WIDTH = 52;
+export const TABLE_CARD_GAP = 6;
+/** Narrowest visible slice of an overlapped card: enough for its corner. */
+export const MIN_FAN_STEP = 16;
+
+/**
+ * Columns for the players' panels. Players sit side by side so every panel
+ * — the current player's above all — is on screen at once: one row for up
+ * to four players, two rows beyond that (Blackjack's six: 3 x 2).
+ */
+export function playerGridColumns(playerCount: number): number {
+  if (playerCount <= 4) return Math.max(playerCount, 1);
+  return Math.ceil(playerCount / 2);
+}
+
+/**
+ * Horizontal distance between the left edges of consecutive cards in a
+ * fanned row that must fit `availableWidth`: the natural card + gap when
+ * the row fits, else overlapped down to {@link MIN_FAN_STEP}.
+ */
+export function fanStep(count: number, availableWidth: number): number {
+  const natural = TABLE_CARD_WIDTH + TABLE_CARD_GAP;
+  if (count <= 1) return natural;
+  const fitted = (availableWidth - TABLE_CARD_WIDTH) / (count - 1);
+  return Math.max(MIN_FAN_STEP, Math.min(natural, Math.floor(fitted)));
+}
+
+/**
+ * Scale that fits the table's natural height into the screen. Never
+ * enlarges (1 at most), and never shrinks below `minScale` — past that the
+ * cards are unreadable from a couch, and clipping the bottom is the lesser
+ * evil. Sizes are in layout units (dp), as `onLayout` reports them.
+ */
+export function fitScale(availableHeight: number, contentHeight: number, minScale = 0.5): number {
+  if (contentHeight <= 0 || availableHeight <= 0) return 1;
+  return Math.max(minScale, Math.min(1, availableHeight / contentHeight));
+}
+
 export type ZoneDisplayMode =
   /** No cards: dashed placeholder. */
   | "empty"
   /** The discard pile: top card face-up with a count badge. */
   | "discard"
-  /** Large all-face-down pile: three stacked card backs. */
+  /** All-face-down pile of two or more: three stacked backs with a count. */
   | "stack"
   /** Large mixed pile, collapsed: top card plus "+N more". */
   | "top_only"
@@ -291,7 +337,7 @@ export function getZoneDisplayMode({
   if (name === "discard") return "discard";
 
   const allFaceDown = !revealed && cards.every((card) => !card.faceUp);
-  if (allFaceDown && cards.length > STACK_COLLAPSE_THRESHOLD) return "stack";
+  if (allFaceDown && cards.length > 1) return "stack";
 
   const hasFaceUpCards = cards.some((c) => c.faceUp);
   const shouldShowTopOnly =

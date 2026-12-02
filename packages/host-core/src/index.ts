@@ -91,6 +91,12 @@ export {
   type StatusBarModel,
   type ZoneDisplayMode,
   type ZoneEntry,
+  MIN_FAN_STEP,
+  TABLE_CARD_GAP,
+  TABLE_CARD_WIDTH,
+  fanStep,
+  fitScale,
+  playerGridColumns,
 } from "./game-table-model";
 export {
   useFlipOnReveal,
