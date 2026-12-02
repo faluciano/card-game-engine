@@ -16,6 +16,7 @@ import { createInitialState } from "../engine/interpreter";
 import { generateSeed } from "../engine/prng";
 import { getEngine } from "./engine-cache";
 import { CLIENT_ACTION_KINDS } from "./host-action-guard";
+import { getStartEligibility } from "./start-eligibility";
 
 // ─── Helpers ───────────────────────────────────────────────────────
 
@@ -151,18 +152,18 @@ function handleStartGame(state: HostGameState, seed: number): HostGameState {
 
   const { ruleset } = state.screen;
 
-  // Map CouchKit's Record<string, IPlayer> → engine's Player[]
-  const enginePlayers: Player[] = Object.entries(state.players).map(([id, couchPlayer]) => ({
-    id: id as PlayerId,
-    name: couchPlayer.name,
-    role: "player",
-    connected: couchPlayer.connected,
-  }));
+  // Guard: the same rule as the lobby's Start button — connected players
+  // only, within the ruleset's range (createInitialState would throw).
+  const eligibility = getStartEligibility(state.players, ruleset);
+  if (!eligibility.canStart) return state;
 
-  // Guard: player count must fit the ruleset (createInitialState would throw)
-  const { min, max } = ruleset.meta.players;
-  if (enginePlayers.length === 0) return state;
-  if (enginePlayers.length < min || enginePlayers.length > max) return state;
+  // Map CouchKit's Record<string, IPlayer> → engine's Player[]
+  const enginePlayers: Player[] = eligibility.playerIds.map((id) => ({
+    id: id as PlayerId,
+    name: state.players[id]!.name,
+    role: "player",
+    connected: true,
+  }));
 
   const initialEngineState = createInitialState(ruleset, generateSessionId(), enginePlayers, seed);
 
