@@ -93,3 +93,13 @@ describe("Crazy Eights opening card", () => {
     expect(next.currentPlayerIndex).toBe(seat);
   });
 });
+
+describe("Crazy Eights draw hint", () => {
+  it("explains why Draw is disabled while the player can play", () => {
+    const { state } = startGame(42);
+    const actor = state.players[state.currentPlayerIndex]!;
+    const draw = getValidActions(state, actor.id).find((a) => a.actionName === "draw");
+
+    expect(draw?.disabledHint).toBe("You can only draw when you have no card to play.");
+  });
+});

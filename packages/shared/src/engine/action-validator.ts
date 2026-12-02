@@ -63,6 +63,8 @@ export interface ValidAction {
   readonly targetZone?: string;
   /** Parameters the player must supply when declaring this action. */
   readonly params?: Readonly<Record<string, ActionParamSpec>>;
+  /** The ruleset's explanation for when the action is disabled. */
+  readonly disabledHint?: string;
 }
 
 /**
@@ -139,6 +141,7 @@ export function getValidActions(
         ? { targetZone: resolvePlayTarget(state, action, playerIndex) }
         : {}),
       ...(action.params ? { params: action.params } : {}),
+      ...(action.disabledHint ? { disabledHint: action.disabledHint } : {}),
     });
   }
 

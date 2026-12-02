@@ -41,6 +41,20 @@ function usesSelectedCard(action: ValidAction): boolean {
   return Object.values(action.params ?? {}).some((spec) => spec.kind === "selected_card_rank");
 }
 
+/**
+ * The rulesets' explanations for the actions that are disabled right now,
+ * once each. Nothing while a move is in flight: then every button is
+ * disabled for that reason, not the rule's.
+ */
+export function disabledActionHints(
+  actions: readonly ValidAction[],
+  locked: boolean,
+): readonly string[] {
+  if (locked) return [];
+  const hints = actions.flatMap((a) => (!a.enabled && a.disabledHint ? [a.disabledHint] : []));
+  return [...new Set(hints)];
+}
+
 /** True when the action asks the player to pick another player. */
 export function targetsOtherPlayer(action: ValidAction): boolean {
   return Object.values(action.params ?? {}).some((spec) => spec.kind === "other_player");

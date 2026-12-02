@@ -115,6 +115,7 @@ const PhaseActionSchema = z.object({
   effect: z.array(z.string()),
   playTo: z.optional(nonEmptyString()),
   params: z.optional(z.record(nonEmptyString(), ActionParamSpecSchema)),
+  disabledHint: z.optional(nonEmptyString()),
 });
 
 const PhaseTransitionSchema = z.object({

@@ -483,12 +483,13 @@ They are nested inside a phase's `actions` array.
 }
 ```
 
-| Field       | Type       | Description                                                                                  |
-| ----------- | ---------- | -------------------------------------------------------------------------------------------- |
-| `name`      | `string`   | Unique identifier for the action within this phase.                                          |
-| `label`     | `string`   | Human-readable label shown in the client UI.                                                 |
-| `condition` | `string?`  | Optional expression. If present, the action is only available when this evaluates to `true`. |
-| `effect`    | `string[]` | Array of expressions executed in order when the action is triggered.                         |
+| Field          | Type       | Description                                                                                                                                                                                          |
+| -------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`         | `string`   | Unique identifier for the action within this phase.                                                                                                                                                  |
+| `label`        | `string`   | Human-readable label shown in the client UI.                                                                                                                                                         |
+| `condition`    | `string?`  | Optional expression. If present, the action is only available when this evaluates to `true`.                                                                                                         |
+| `effect`       | `string[]` | Array of expressions executed in order when the action is triggered.                                                                                                                                 |
+| `disabledHint` | `string?`  | Optional. Shown on the player's phone while `condition` is false, to explain the rule (e.g. `"You can only draw when you have no card to play."`). A disabled button with no reason reads as broken. |
 
 ### Blackjack Actions
 

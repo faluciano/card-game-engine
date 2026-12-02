@@ -12,6 +12,7 @@ import type { CSSProperties } from "react";
 import type { HostAction, PlayerView, PlayerId, ValidAction } from "@card-engine/shared";
 import {
   buildGameAction,
+  disabledActionHints,
   isSuitPickerPhase,
   needsCardSelectionHint,
   otherPlayerTargets,
@@ -204,6 +205,11 @@ export function ActionBar({
         })}
       </div>
       {needsCardHint && <p style={hintStyle}>Tap a card in your hand to select it</p>}
+      {disabledActionHints(validActions, locked).map((hint) => (
+        <p key={hint} style={hintStyle}>
+          {hint}
+        </p>
+      ))}
     </div>
   );
 }
