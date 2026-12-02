@@ -26,6 +26,7 @@ import { Toast } from "./components/Toast.js";
 import { ConnectionIndicator } from "./components/ConnectionIndicator.js";
 import { ScreenTransition } from "./components/ScreenTransition.js";
 import { chooseControllerTransport } from "./lib/controller-transport.js";
+import { chooseConnectionScreen } from "./lib/connection-view.js";
 
 const STORAGE_KEY = "ck_player_name";
 
@@ -158,12 +159,14 @@ function GameClient({
   // ── Guards (after all hooks) ──
   // A room-level failure is terminal, so show what went wrong and let the
   // player retype the code — ConnectingScreen would spin forever.
-  if (joinError) {
+  // A transient drop keeps `playerId`, so the game stays up (with the
+  // indicator) while couch-kit reconnects; see chooseConnectionScreen.
+  const connectionScreen = chooseConnectionScreen(playerId, joinError);
+  if (connectionScreen === "join_error") {
     return <JoinScreen onJoin={handleJoin} error={joinError} />;
   }
-
-  if (status !== "connected" || !playerId) {
-    return <ConnectingScreen status={status} />;
+  if (connectionScreen === "connecting" || !playerId) {
+    return <ConnectingScreen status={status} onReconnect={reconnect} />;
   }
 
   // ── Derive error state for Toast ──
@@ -224,7 +227,7 @@ function GameClient({
 
   return (
     <>
-      <ConnectionIndicator status={status} />
+      <ConnectionIndicator status={status} onReconnect={reconnect} />
       <ScreenTransition key={screenKey}>{screen}</ScreenTransition>
     </>
   );
