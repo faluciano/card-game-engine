@@ -71,7 +71,7 @@
         "react-native-svg": "15.16.2",
       },
       "devDependencies": {
-        "@couch-kit/cli": "0.5.2",
+        "@couch-kit/cli": "0.6.0",
         "@types/react": "~19.3.3",
         "babel-preset-expo": "~58.0.27",
         "typescript": "~5.9.3",
@@ -279,7 +279,7 @@
 
     "@card-engine/shared": ["@card-engine/shared@workspace:packages/shared"],
 
-    "@couch-kit/cli": ["@couch-kit/cli@0.5.2", "", { "dependencies": { "@couch-kit/core": "0.12.0", "commander": "^15.0.0" }, "bin": { "couch-kit": "dist/index.js" } }, "sha512-gWQeioUEWbZrpFc1BaHgpWM5hLVS/dkY89uveJJFZpzDmpYdPd+WbGoIiVAc979/Ru+JAhruJgOSMUosUVAqDQ=="],
+    "@couch-kit/cli": ["@couch-kit/cli@0.6.0", "", { "dependencies": { "@couch-kit/core": "0.12.0", "commander": "^15.0.0" }, "bin": { "couch-kit": "dist/index.js" } }, "sha512-35zP8d3QZPWG13Uj0BYNatQoJW7mqcJ0zkbrGAY0wDW4KFCLs8BPbTVo8ef7BCXzePjfo/3TKbE0ta+4yWekxg=="],
 
     "@couch-kit/client": ["@couch-kit/client@0.23.0", "", { "dependencies": { "@couch-kit/core": "0.12.0" }, "peerDependencies": { "react": ">=18.0.0" } }, "sha512-ux8AH7EcJZZvPKUVb8eNPqlFBYAV4vS6Yf4Ye9eWu0TaF9p0iTQDWudR+qqmwq4spze5uhst31MMXjWmy3fP4A=="],
 
