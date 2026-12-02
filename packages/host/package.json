@@ -28,7 +28,7 @@
     "react-native-svg": "15.16.2"
   },
   "devDependencies": {
-    "@couch-kit/cli": "0.5.2",
+    "@couch-kit/cli": "0.6.0",
     "@types/react": "~19.3.3",
     "babel-preset-expo": "~58.0.27",
     "typescript": "~5.9.3",
