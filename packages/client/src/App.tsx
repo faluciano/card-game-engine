@@ -6,7 +6,7 @@
 
 import type React from "react";
 import { useMemo, useState } from "react";
-import type { AutoTransport } from "@couch-kit/client";
+import type { ConnectableAutoTransport } from "@couch-kit/client";
 import {
   useGameClient,
   useRelayRoom,
@@ -46,9 +46,6 @@ function readStoredName(): string | null {
 
 // ─── App (Name Gate) ───────────────────────────────────────────────
 
-/** A transport the controller can connect with. */
-type ConnectableTransport = Exclude<AutoTransport, { kind: "none" }>;
-
 export function App(): React.JSX.Element {
   const { roomId, setRoomId } = useRelayRoom();
 
@@ -71,7 +68,7 @@ function NameGate({
   transport,
   onRejoin,
 }: {
-  readonly transport: ConnectableTransport;
+  readonly transport: ConnectableAutoTransport;
   readonly onRejoin: (code: string) => void;
 }): React.JSX.Element {
   const [playerName, setPlayerName] = useState<string | null>(readStoredName);
@@ -111,7 +108,7 @@ function NameGate({
 // ─── Game Client ───────────────────────────────────────────────────
 
 interface GameClientProps {
-  readonly transport: ConnectableTransport;
+  readonly transport: ConnectableAutoTransport;
   readonly onRejoin: (code: string) => void;
   readonly playerName: string;
   readonly onChangeName: () => void;
