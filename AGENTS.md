@@ -78,6 +78,8 @@ Shared setup (Bun from `packageManager`, install cache, frozen install) lives in
 
 `auto-release.yml` runs only after CI succeeds on `main`: it creates a **draft** release, builds the APK (`release-apk.yml`), then publishes. Android `versionCode` is `MAJOR*1000000 + MINOR*1000 + PATCH`.
 
+**How a release reaches the TVs.** The household's TV node installs the published release's `app-release.apk` on the Google TVs by itself, within about an hour of the release. It only accepts an APK that is package `com.cardgameengine.host` and signed by the same certificate as every release so far (SHA-256 `fac61745…3b9c`, the debug keystore that `expo prebuild` generates). So: keep the asset name, the package name and the signing key as they are. Changing any of them stops the TVs from updating until the node's app list is changed to match.
+
 ## Code Style
 
 ### Formatting
