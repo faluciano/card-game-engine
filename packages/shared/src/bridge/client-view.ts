@@ -52,6 +52,7 @@ export interface HostClientView {
   /** Only the slug: the controller shows progress, it does not need the ruleset. */
   readonly pendingInstall: { readonly slug: string } | null;
   readonly pendingUninstall: string | null;
+  /** This player's last rejected action; another player's error is never sent. */
   readonly actionError?: {
     readonly playerId: string;
     readonly reason: string;
@@ -135,7 +136,9 @@ export function createHostClientView(state: HostGameState, playerId: string): Ho
     installedSlugs: state.installedSlugs,
     pendingInstall: state.pendingInstall ? { slug: state.pendingInstall.slug } : null,
     pendingUninstall: state.pendingUninstall,
-    actionError: state.actionError ?? null,
+    // Only the player who was refused sees why: a rejection reason can name
+    // the card they tried to play, and nobody else's controller uses it.
+    actionError: state.actionError?.playerId === playerId ? state.actionError : null,
   };
 
   const engineState = state.engineState;

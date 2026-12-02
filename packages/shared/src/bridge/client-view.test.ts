@@ -149,6 +149,22 @@ describe("createHostClientView", () => {
     expect(serialized).not.toContain("draw_pile, hand");
   });
 
+  it("sends an action error only to the player who was refused", () => {
+    const state: HostGameState = {
+      ...makeStartedGameState(),
+      actionError: {
+        playerId: "p2",
+        reason: "Card 'BOB-SECRET-1' not found in zone 'discard'",
+        timestamp: 1,
+      },
+    };
+
+    expect(createHostClientView(state, "p2").actionError).toEqual(state.actionError);
+    const alicesView = createHostClientView(state, "p1");
+    expect(alicesView.actionError).toBeNull();
+    expect(JSON.stringify(alicesView)).not.toContain("BOB-SECRET-1");
+  });
+
   it("gives an unknown player no engine view at all", () => {
     const state = makeStartedGameState();
     const view = createHostClientView(state, "not-a-player");
