@@ -3,7 +3,7 @@
   "meta": {
     "name": "Crazy Eights",
     "slug": "crazy-eights",
-    "version": "2.1.0",
+    "version": "2.1.1",
     "author": "faluciano",
     "players": {
       "min": 2,
@@ -62,7 +62,8 @@
     }
   ],
   "variables": {
-    "active_suit": { "type": "string", "initial": "", "public": true }
+    "active_suit": { "type": "string", "initial": "", "public": true },
+    "choosing_suit": { "type": "number", "initial": 0, "public": false }
   },
   "phases": [
     {
@@ -89,6 +90,7 @@
           "effect": [
             "set_face_up(\"discard\", 0, true)",
             "set_str_var(\"active_suit\", \"\")",
+            "set_var(\"choosing_suit\", if(card_rank_name(discard, 0) == \"8\", 1, 0))",
             "if(card_rank_name(discard, 0) != \"8\", end_turn())"
           ]
         },
@@ -106,7 +108,7 @@
         },
         {
           "to": "choose_suit",
-          "when": "card_rank_name(discard, 0) == \"8\" && get_str_var(\"active_suit\") == \"\""
+          "when": "get_var(\"choosing_suit\") == 1"
         },
         { "to": "reshuffle", "when": "card_count(draw_pile) == 0 && card_count(discard) > 1" }
       ],
@@ -119,22 +121,38 @@
         {
           "name": "choose_hearts",
           "label": "Hearts",
-          "effect": ["set_str_var(\"active_suit\", \"hearts\")", "end_turn()"]
+          "effect": [
+            "set_str_var(\"active_suit\", \"hearts\")",
+            "set_var(\"choosing_suit\", 0)",
+            "end_turn()"
+          ]
         },
         {
           "name": "choose_diamonds",
           "label": "Diamonds",
-          "effect": ["set_str_var(\"active_suit\", \"diamonds\")", "end_turn()"]
+          "effect": [
+            "set_str_var(\"active_suit\", \"diamonds\")",
+            "set_var(\"choosing_suit\", 0)",
+            "end_turn()"
+          ]
         },
         {
           "name": "choose_clubs",
           "label": "Clubs",
-          "effect": ["set_str_var(\"active_suit\", \"clubs\")", "end_turn()"]
+          "effect": [
+            "set_str_var(\"active_suit\", \"clubs\")",
+            "set_var(\"choosing_suit\", 0)",
+            "end_turn()"
+          ]
         },
         {
           "name": "choose_spades",
           "label": "Spades",
-          "effect": ["set_str_var(\"active_suit\", \"spades\")", "end_turn()"]
+          "effect": [
+            "set_str_var(\"active_suit\", \"spades\")",
+            "set_var(\"choosing_suit\", 0)",
+            "end_turn()"
+          ]
         }
       ],
       "transitions": [{ "to": "player_turns", "when": "get_str_var(\"active_suit\") != \"\"" }],

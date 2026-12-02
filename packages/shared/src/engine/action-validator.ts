@@ -304,6 +304,12 @@ function validateDeclareAction(
     };
   }
 
+  // Params are checked against their specs before the condition sees them:
+  // a ruleset trusts `other_player` to be a seat index, and a phone could
+  // otherwise send `target: 0.5` and crash the effect that reads it.
+  const paramCheck = validateDeclareParams(phaseAction, action.params ?? {}, state, playerIndex);
+  if (!paramCheck.valid) return paramCheck;
+
   // Evaluate the action's condition. Declare params are exposed so a
   // condition can validate the player's choice via get_param(). A real
   // declare always carries a params record (empty if none were sent), so a
@@ -317,6 +323,48 @@ function validateDeclareAction(
     return checkActionCondition(phaseAction.condition, ctx);
   }
 
+  return VALID;
+}
+
+/**
+ * Checks a declare's params against the phase action's `params` specs:
+ * every declared param must be present and of its kind's shape.
+ *
+ * - `other_player`: an integer seat index of a player other than the actor
+ * - `selected_card_rank`: a string
+ */
+function validateDeclareParams(
+  phaseAction: PhaseAction,
+  params: Readonly<Record<string, string | number | boolean>>,
+  state: CardGameState,
+  playerIndex: number,
+): ActionValidationResult {
+  if (!phaseAction.params) return VALID;
+
+  for (const [name, spec] of Object.entries(phaseAction.params)) {
+    const value = params[name];
+    if (value === undefined) {
+      return { valid: false, reason: `Missing parameter '${name}'` };
+    }
+    switch (spec.kind) {
+      case "other_player":
+        if (
+          typeof value !== "number" ||
+          !Number.isInteger(value) ||
+          value < 0 ||
+          value >= state.players.length ||
+          value === playerIndex
+        ) {
+          return { valid: false, reason: `Parameter '${name}' must be another player` };
+        }
+        break;
+      case "selected_card_rank":
+        if (typeof value !== "string") {
+          return { valid: false, reason: `Parameter '${name}' must be a card rank` };
+        }
+        break;
+    }
+  }
   return VALID;
 }
 

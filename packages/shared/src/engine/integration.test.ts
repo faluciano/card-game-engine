@@ -1243,11 +1243,10 @@ describe("Crazy Eights Integration — Full Game Lifecycle", () => {
 
       const playerTurns = jsonRuleset.phases.find((p) => p.name === "player_turns");
       expect(playerTurns).toBeDefined();
-      // choose_suit transition checks for 8 played with no suit chosen
+      // choose_suit fires only after a player plays an 8, not for an opening 8
       const chooseSuitTransition = playerTurns!.transitions.find((t) => t.to === "choose_suit");
       expect(chooseSuitTransition).toBeDefined();
-      expect(chooseSuitTransition!.when).toContain("card_rank_name(discard, 0)");
-      expect(chooseSuitTransition!.when).toContain('get_str_var("active_suit")');
+      expect(chooseSuitTransition!.when).toBe('get_var("choosing_suit") == 1');
       // scoring transition uses if() for guarded player count checks
       const scoringTransition = playerTurns!.transitions.find((t) => t.to === "scoring");
       expect(scoringTransition).toBeDefined();
