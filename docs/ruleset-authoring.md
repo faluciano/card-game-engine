@@ -263,13 +263,13 @@ exactly one zone at any time.
 
 Each zone definition has:
 
-| Field            | Type                      | Description                                                                                                       |
-| ---------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `name`           | `string`                  | The key in the `zones` object. Used in expressions and effect functions.                                          |
-| `visibility`     | `string`                  | Default visibility for this zone (see [Zone Visibility & Phase Overrides](#12-zone-visibility--phase-overrides)). |
-| `owners`         | `string[]`                | Role names that own this zone. An empty array means the zone is shared ("house").                                 |
-| `maxCards`       | `number?`                 | Optional card limit for the zone.                                                                                 |
-| `phaseOverrides` | `Record<string, string>?` | Optional map of phase name → visibility override string.                                                          |
+| Field            | Type                      | Description                                                                                                                                                                                       |
+| ---------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`           | `string`                  | The key in the `zones` object. Used in expressions and effect functions.                                                                                                                          |
+| `visibility`     | `string`                  | Default visibility for this zone (see [Zone Visibility & Phase Overrides](#12-zone-visibility--phase-overrides)).                                                                                 |
+| `owners`         | `string[]`                | Role names that own this zone. An empty array means the zone is shared ("house").                                                                                                                 |
+| `maxCards`       | `number?`                 | Optional card limit for the zone. Rejects `play_card` / `draw_card` actions that would overflow it, and caps card-moving effects at remaining capacity (leaving excess cards in the source zone). |
+| `phaseOverrides` | `Record<string, string>?` | Optional map of phase name → visibility override string.                                                                                                                                          |
 
 ### Per-Player Zones
 
