@@ -9,7 +9,7 @@ import type React from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { GameHostProvider, useExtractAssets, useGameHost } from "@couch-kit/host";
 import type { AssetManifest } from "@couch-kit/host";
-import { authorizeHostAction, createHostInitialState, hostReducer } from "@card-engine/shared";
+import { createHostRuntimeConfig } from "@card-engine/shared";
 import type { HostAction, HostGameState } from "@card-engine/shared";
 import { colors, useRulesetSync } from "@card-engine/host-core";
 import { rulesetStore } from "./storage";
@@ -75,10 +75,10 @@ function HostProvider({
   return (
     <GameHostProvider
       config={{
-        reducer: hostReducer,
-        initialState: createHostInitialState(),
-        // Phones may only play their own cards and manage the library.
-        authorizeAction: authorizeHostAction,
+        // Reducer, action guard and per-player projection — the same options
+        // the browser display runs with. Without `project` every phone would
+        // receive every hand.
+        ...createHostRuntimeConfig(),
         staticDir,
       }}
     >
