@@ -12,9 +12,12 @@ import { Button } from "./Button.js";
 
 export function RoomStatusBanner({
   status,
+  closedMessage,
   onNewRoom,
 }: {
   readonly status: RelayDisplayStatus;
+  /** Why the room ended, from describeRoomClosure. */
+  readonly closedMessage: string;
   readonly onNewRoom: () => void;
 }): React.JSX.Element | null {
   if (status === "reconnecting") {
@@ -28,10 +31,7 @@ export function RoomStatusBanner({
   if (status === "closed") {
     return (
       <div role="alert" style={{ ...styles.banner, borderColor: colors.danger }}>
-        <span style={styles.text}>
-          This room has closed, so phones can't reach it any more. Start a new room and have
-          everyone join again.
-        </span>
+        <span style={styles.text}>{closedMessage}</span>
         <Button label="START A NEW ROOM" onPress={onNewRoom} />
       </div>
     );

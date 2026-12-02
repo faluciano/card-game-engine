@@ -46,6 +46,7 @@ export {
 } from "./use-ruleset-store";
 export { colors, type Colors } from "./theme";
 export { describeJoinUrl, type JoinUrlView } from "./join-url";
+export { describeRoomClosure, type RoomClosureFacts } from "./room-closure";
 export {
   DEAL_DURATION_MS,
   DEAL_MARK_CLEAR_MS,
