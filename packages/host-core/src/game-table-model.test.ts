@@ -2,6 +2,12 @@ import { describe, it, expect } from "vitest";
 import type { Card, CardGameState, Player, ZoneState } from "@card-engine/shared";
 import {
   MAX_VISIBLE_CARDS,
+  MIN_FAN_STEP,
+  TABLE_CARD_GAP,
+  TABLE_CARD_WIDTH,
+  fanStep,
+  fitScale,
+  playerGridColumns,
   DEAL_STAGGER_MS,
   cardInkColor,
   formatPhaseName,
@@ -313,9 +319,14 @@ describe("getZoneDisplayMode", () => {
     expect(mode(cards(1, true), { name: "discard" })).toBe("discard");
   });
 
-  it("collapses large face-down piles to a stack", () => {
+  it("collapses any face-down pile of two or more to a stack", () => {
     expect(mode(cards(7, false))).toBe("stack");
-    expect(mode(cards(6, false))).toBe("fanned");
+    expect(mode(cards(2, false))).toBe("stack");
+    expect(mode(cards(1, false))).toBe("fanned");
+  });
+
+  it("fans a face-down zone the table may see", () => {
+    expect(mode(cards(5, false), { revealed: true })).toBe("fanned");
   });
 
   it("shows only the top card for large mixed piles until expanded", () => {
@@ -447,5 +458,58 @@ describe("results overlay", () => {
       status: { kind: "finished", finishedAt: 0, winnerId: "p1" as Player["id"] },
     });
     expect(getResultsOverlayModel(state)).toEqual({ kind: "finished", winnerName: "Alice" });
+  });
+});
+
+// ─── Fitting the table on screen ───────────────────────────────────
+
+describe("playerGridColumns", () => {
+  it("puts up to four players in one row", () => {
+    expect([1, 2, 3, 4].map(playerGridColumns)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("uses two rows beyond four", () => {
+    expect(playerGridColumns(5)).toBe(3);
+    expect(playerGridColumns(6)).toBe(3);
+  });
+
+  it("still has a column with no players", () => {
+    expect(playerGridColumns(0)).toBe(1);
+  });
+});
+
+describe("fanStep", () => {
+  it("keeps the natural spacing when the row fits", () => {
+    expect(fanStep(3, 400)).toBe(TABLE_CARD_WIDTH + TABLE_CARD_GAP);
+    expect(fanStep(1, 10)).toBe(TABLE_CARD_WIDTH + TABLE_CARD_GAP);
+  });
+
+  it("overlaps cards so the row fits the width", () => {
+    const step = fanStep(12, 300);
+    expect(TABLE_CARD_WIDTH + step * 11).toBeLessThanOrEqual(300);
+    expect(step).toBeLessThan(TABLE_CARD_WIDTH);
+  });
+
+  it("never overlaps past the card's corner", () => {
+    expect(fanStep(12, 60)).toBe(MIN_FAN_STEP);
+  });
+});
+
+describe("fitScale", () => {
+  it("leaves a table that fits at full size", () => {
+    expect(fitScale(540, 400)).toBe(1);
+  });
+
+  it("shrinks a taller table to fit", () => {
+    expect(fitScale(540, 720)).toBeCloseTo(0.75);
+  });
+
+  it("stops shrinking at the minimum", () => {
+    expect(fitScale(540, 5400)).toBe(0.5);
+  });
+
+  it("is 1 before anything has been measured", () => {
+    expect(fitScale(540, 0)).toBe(1);
+    expect(fitScale(0, 400)).toBe(1);
   });
 });
