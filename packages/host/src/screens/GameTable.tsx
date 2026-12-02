@@ -5,7 +5,7 @@
 // game-over overlay. The deal-in and flip animations use RN `Animated`
 // with timing constants shared with the web display.
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Animated, Text, View } from "react-native";
 import { useGameHost } from "@couch-kit/host";
 import type { Card, HostAction, HostGameState } from "@card-engine/shared";
@@ -16,6 +16,7 @@ import {
   cardInkColor,
   formatZoneName,
   getCappedCardList,
+  resolveTableBack,
   suitSymbol,
   useFlipOnReveal,
   useGameTableModel,
@@ -28,6 +29,7 @@ import {
   type ZoneViewModel,
 } from "@card-engine/host-core";
 import { TVPressable } from "../components/TVPressable";
+import { useHardwareBack } from "../hooks/use-hardware-back";
 import { resultsStyles, styles } from "./GameTable.styles";
 
 // ─── Component ─────────────────────────────────────────────────────
@@ -35,6 +37,26 @@ import { resultsStyles, styles } from "./GameTable.styles";
 export function GameTable(): React.JSX.Element {
   const { state, dispatch } = useGameHost<HostGameState, HostAction>();
   const model = useGameTableModel(state, dispatch);
+  const [isAskingToEnd, setIsAskingToEnd] = useState(false);
+  const isShowingResults = model.kind === "table" && Boolean(model.overlay);
+
+  // The remote's Back key never ends a game on one press: that would drop
+  // every phone's game. See resolveTableBack.
+  useHardwareBack(() => {
+    if (model.kind !== "table") return false;
+    switch (resolveTableBack({ isShowingResults, isAskingToEnd })) {
+      case "back_to_menu":
+        model.backToMenu();
+        break;
+      case "ask_to_end":
+        setIsAskingToEnd(true);
+        break;
+      case "keep_playing":
+        setIsAskingToEnd(false);
+        break;
+    }
+    return true;
+  });
 
   // Guard: must be on game_table with active engine state
   if (model.kind !== "table") {
@@ -58,6 +80,50 @@ export function GameTable(): React.JSX.Element {
       </View>
 
       {model.overlay && <ResultsOverlay overlay={model.overlay} onBackToMenu={model.backToMenu} />}
+      {isAskingToEnd && !isShowingResults && (
+        <EndGamePrompt onKeepPlaying={() => setIsAskingToEnd(false)} onEnd={model.backToMenu} />
+      )}
+    </View>
+  );
+}
+
+// ─── End Game Prompt ───────────────────────────────────────────────
+
+/** Asks before Back ends a game in progress. "Keep playing" takes focus. */
+function EndGamePrompt({
+  onKeepPlaying,
+  onEnd,
+}: {
+  readonly onKeepPlaying: () => void;
+  readonly onEnd: () => void;
+}): React.JSX.Element {
+  return (
+    <View style={styles.overlay}>
+      <View style={styles.overlayCard}>
+        <Text style={styles.overlayTitle}>END THIS GAME?</Text>
+        <Text style={styles.overlayWinner}>
+          Everyone's game ends and the TV returns to the menu.
+        </Text>
+        <View style={styles.overlayButtons}>
+          <TVPressable
+            style={[styles.overlayButton, styles.overlayButtonSecondary]}
+            focusedStyle={styles.overlayButtonFocused}
+            onPress={onKeepPlaying}
+            hasTVPreferredFocus
+            accessibilityLabel="Keep playing"
+          >
+            <Text style={styles.overlayButtonTextSecondary}>Keep Playing</Text>
+          </TVPressable>
+          <TVPressable
+            style={[styles.overlayButton, styles.overlayButtonSecondary]}
+            focusedStyle={styles.overlayButtonFocused}
+            onPress={onEnd}
+            accessibilityLabel="End game and return to the menu"
+          >
+            <Text style={styles.overlayButtonTextSecondary}>End Game</Text>
+          </TVPressable>
+        </View>
+      </View>
     </View>
   );
 }

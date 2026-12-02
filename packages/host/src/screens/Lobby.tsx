@@ -12,6 +12,7 @@ import { colors, playerInitial, useLobbyModel, type LobbyPlayer } from "@card-en
 
 import { QRDisplay } from "../components/QRDisplay";
 import { TVPressable } from "../components/TVPressable";
+import { useHardwareBack } from "../hooks/use-hardware-back";
 
 // ─── Component ─────────────────────────────────────────────────────
 
@@ -19,6 +20,12 @@ export function Lobby(): React.JSX.Element {
   const { state, dispatch, serverUrl } = useGameHost<HostGameState, HostAction>();
   // All hooks run unconditionally, before the screen-tag guard below.
   const model = useLobbyModel(state, dispatch);
+  // The remote's Back key returns to the game list, like the Back button.
+  useHardwareBack(() => {
+    if (model.kind !== "lobby") return false;
+    model.back();
+    return true;
+  });
 
   // Guard: this screen only renders when screen.tag === "lobby"
   if (model.kind !== "lobby") {
