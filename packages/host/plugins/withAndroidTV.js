@@ -16,7 +16,38 @@ const { withAndroidManifest, withDangerousMod } = require(configPluginsPath);
  * 3. LEANBACK_LAUNCHER category on the main activity intent-filter
  * 4. android.software.leanback uses-feature (required=false)
  * 5. android.hardware.touchscreen uses-feature (required=false)
+ * 6. android:configChanges on the main activity covering every runtime
+ *    change a TV makes (see TV_CONFIG_CHANGES)
  */
+/**
+ * Configuration changes the main activity handles itself instead of being
+ * destroyed and recreated. A recreation reloads the JS bundle, which
+ * restarts the game servers and drops every phone mid-game. Google TV
+ * devices switch display mode shortly after launch (1920x1080 to
+ * 1280x720), which changes the screen size and density; plugging in a
+ * keyboard or remote changes keyboard/navigation.
+ */
+const TV_CONFIG_CHANGES = [
+  "screenSize",
+  "smallestScreenSize",
+  "screenLayout",
+  "density",
+  "orientation",
+  "keyboard",
+  "keyboardHidden",
+  "navigation",
+  "uiMode",
+];
+
+/** Adds each of `required` to a `|`-separated configChanges value, keeping existing entries. */
+function mergeConfigChanges(existing, required) {
+  const values = (existing ?? "").split("|").filter(Boolean);
+  for (const value of required) {
+    if (!values.includes(value)) values.push(value);
+  }
+  return values.join("|");
+}
+
 function withAndroidTV(config) {
   // --- 1. Copy TV banner to Android drawable resources ---
   config = withDangerousMod(config, [
@@ -86,6 +117,17 @@ function withAndroidTV(config) {
 
     for (const activity of activities) {
       const intentFilters = activity["intent-filter"] ?? [];
+      const isMainActivity = intentFilters.some((filter) =>
+        (filter.action ?? []).some((a) => a.$?.["android:name"] === MAIN_ACTION),
+      );
+
+      // --- 2e. Handle TV configuration changes without a recreation ---
+      if (isMainActivity) {
+        activity.$["android:configChanges"] = mergeConfigChanges(
+          activity.$["android:configChanges"],
+          TV_CONFIG_CHANGES,
+        );
+      }
 
       for (const filter of intentFilters) {
         const actions = filter.action ?? [];
@@ -117,3 +159,5 @@ function withAndroidTV(config) {
 }
 
 module.exports = withAndroidTV;
+module.exports.mergeConfigChanges = mergeConfigChanges;
+module.exports.TV_CONFIG_CHANGES = TV_CONFIG_CHANGES;
