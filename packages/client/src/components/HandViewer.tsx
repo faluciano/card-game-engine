@@ -1,21 +1,35 @@
 // ─── Hand Viewer ───────────────────────────────────────────────────
-// Renders the player's hand zones and other visible zones.
-// Groups cards by zone, showing context zones (discard, community) at the
-// top and the player's own hand at the bottom for thumb-friendly mobile UX.
-// When onCardSelect is provided, cards in the player's own zones become
-// interactive — enabling card selection for play_card actions.
+// Renders table context zones (dealer hand, consolidated trick/battle
+// arena) at the top and the player's own zones at the bottom:
+//  - Primary hand uses the interactive 3D arched CardFan3D
+//  - Hidden personal stacks (War deck/won, Hearts won) render as tactile
+//    3D card stacks instead of giant grids of face-down cards
+//  - Go Fish books collapse into neat grouped rank-book stacks
+//  - Blackjack hands display live computed hand totals
 
 import type React from "react";
-import { useCallback } from "react";
+import { useMemo } from "react";
 import type { CSSProperties } from "react";
-import type { Card, PlayerView, CardInstanceId } from "@card-engine/shared";
-import { formatZoneName } from "@card-engine/host-core/catalog";
+import type { Card, CardInstanceId, FilteredZoneState, PlayerView } from "@card-engine/shared";
+import {
+  computeBlackjackTotal,
+  formatZoneName,
+  groupCardsIntoBooks,
+  isBlackjackTable,
+  suitSymbol,
+} from "@card-engine/host-core/catalog";
+import { extractTableClashCards, isBooksZone, isHiddenStackZone } from "../lib/card-fan.js";
 import { CardMini } from "./CardMini.js";
+import { CardFan3D } from "./CardFan3D.js";
 
 interface HandViewerProps {
   readonly playerView: PlayerView;
   /** Called when the player taps a card in their own zone. */
   readonly onCardSelect?: (cardId: CardInstanceId, zoneName: string) => void;
+  /** Called when the player drags/flicks up or double-taps a playable card. */
+  readonly onQuickPlay?: (cardId: CardInstanceId, zoneName: string) => void;
+  /** Called when the player taps their personal face-down deck (e.g. War Flip). */
+  readonly onTapPersonalDeck?: () => void;
   /** The currently selected card ID (highlighted in the UI). */
   readonly selectedCardId?: CardInstanceId;
   /** Set of card IDs that are playable (satisfy play_card condition). */
@@ -24,30 +38,152 @@ interface HandViewerProps {
 
 const containerStyle: CSSProperties = {
   flex: 1,
+  minHeight: 0,
   display: "flex",
   flexDirection: "column",
-  gap: 12,
-  overflow: "auto",
+  justifyContent: "space-between",
+  gap: 8,
+  overflowY: "auto",
+  overflowX: "hidden",
 };
 
-const zoneStyle: CSSProperties = {
+const topContextStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  gap: 6,
+  gap: 8,
+  flexShrink: 0,
+};
+
+const personalAreaStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 8,
+  marginTop: "auto",
+};
+
+const zoneHeaderStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 8,
 };
 
 const zoneLabelStyle: CSSProperties = {
   fontSize: 11,
-  color: "var(--color-text-muted)",
+  fontWeight: 700,
+  color: "rgba(230, 233, 238, 0.72)",
   textTransform: "uppercase",
-  letterSpacing: 1,
+  letterSpacing: 1.2,
+};
+
+const totalPillStyle: CSSProperties = {
+  padding: "2px 9px",
+  borderRadius: "var(--radius-pill)",
+  fontSize: 11,
+  fontWeight: 800,
+  letterSpacing: 0.4,
 };
 
 const cardsRowStyle: CSSProperties = {
   display: "flex",
-  gap: 6,
+  gap: 8,
   flexWrap: "wrap",
   justifyContent: "center",
+  alignItems: "center",
+};
+
+const clashPanelStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 6,
+  padding: "8px 12px",
+  borderRadius: "var(--radius-lg)",
+  backgroundColor: "rgba(6, 18, 12, 0.42)",
+  border: "1px solid rgba(231, 194, 106, 0.24)",
+  boxShadow: "inset 0 2px 12px rgba(0, 0, 0, 0.35)",
+};
+
+const clashSlotStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 4,
+};
+
+const clashNameStyle: CSSProperties = {
+  fontSize: 10,
+  fontWeight: 700,
+  color: "var(--color-text-muted)",
+  maxWidth: 68,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+
+const stackRowStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 16,
+  flexWrap: "wrap",
+};
+
+const stackButtonStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 6,
+  background: "none",
+  border: "none",
+  padding: 4,
+  color: "inherit",
+  fontFamily: "inherit",
+};
+
+const stackVisualStyle: CSSProperties = {
+  position: "relative",
+  width: 68,
+  height: 94,
+};
+
+const stackCountPillStyle: CSSProperties = {
+  position: "absolute",
+  top: -6,
+  right: -8,
+  minWidth: 24,
+  height: 24,
+  padding: "0 6px",
+  borderRadius: "var(--radius-pill)",
+  backgroundColor: "var(--color-gold)",
+  color: "#111",
+  fontSize: 12,
+  fontWeight: 800,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  boxShadow: "0 2px 6px rgba(0,0,0,0.45)",
+  zIndex: 5,
+};
+
+const booksStripStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  justifyContent: "center",
+  gap: 6,
+};
+
+const bookChipStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 4,
+  padding: "4px 10px",
+  borderRadius: "var(--radius-pill)",
+  backgroundColor: "rgba(231, 194, 106, 0.14)",
+  border: "1px solid rgba(231, 194, 106, 0.4)",
+  fontSize: 12,
+  fontWeight: 700,
+  color: "var(--color-gold)",
 };
 
 const emptyStyle: CSSProperties = {
@@ -57,39 +193,166 @@ const emptyStyle: CSSProperties = {
   padding: 16,
 };
 
+function totalBadgeColors(isBlackjack: boolean, isBust: boolean): CSSProperties {
+  if (isBlackjack) {
+    return {
+      ...totalPillStyle,
+      backgroundColor: "rgba(231, 194, 106, 0.24)",
+      border: "1px solid var(--color-gold)",
+      color: "var(--color-gold)",
+    };
+  }
+  if (isBust) {
+    return {
+      ...totalPillStyle,
+      backgroundColor: "rgba(220, 53, 69, 0.25)",
+      border: "1px solid var(--color-danger)",
+      color: "#ff8a8a",
+    };
+  }
+  return {
+    ...totalPillStyle,
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    border: "1px solid rgba(255, 255, 255, 0.2)",
+    color: "#ffffff",
+  };
+}
+
+/** Compact 3D stacked card deck for hidden personal piles (War deck/won, Hearts won). */
+function PersonalCardStack({
+  label,
+  count,
+  onTap,
+  tapHint,
+}: {
+  readonly label: string;
+  readonly count: number;
+  readonly onTap?: () => void;
+  readonly tapHint?: string;
+}): React.JSX.Element {
+  const depth = Math.min(3, Math.ceil(count / 6));
+  const content = (
+    <>
+      <span style={zoneLabelStyle}>{label}</span>
+      <div style={stackVisualStyle}>
+        {depth >= 3 && (
+          <div style={{ position: "absolute", top: 6, left: 6, opacity: 0.45 }}>
+            <CardMini card={null} size="md" />
+          </div>
+        )}
+        {depth >= 2 && (
+          <div style={{ position: "absolute", top: 3, left: 3, opacity: 0.72 }}>
+            <CardMini card={null} size="md" />
+          </div>
+        )}
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            borderRadius: 9,
+            boxShadow: onTap ? "0 0 16px rgba(231, 194, 106, 0.42)" : undefined,
+          }}
+        >
+          <CardMini card={null} size="md" />
+        </div>
+        <span style={stackCountPillStyle}>{count}</span>
+      </div>
+      {tapHint && (
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            color: "var(--color-gold)",
+            letterSpacing: 0.4,
+          }}
+        >
+          {tapHint}
+        </span>
+      )}
+    </>
+  );
+
+  if (onTap) {
+    return (
+      <button
+        type="button"
+        style={{ ...stackButtonStyle, cursor: "pointer" }}
+        aria-label={`${label}, ${count} cards. ${tapHint ?? "Tap to play"}`}
+        onClick={() => {
+          navigator.vibrate?.(16);
+          onTap();
+        }}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return <div style={stackButtonStyle}>{content}</div>;
+}
+
 export function HandViewer({
   playerView,
   onCardSelect,
+  onQuickPlay,
+  onTapPersonalDeck,
   selectedCardId,
   playableCardIds,
 }: HandViewerProps): React.JSX.Element {
   const { zones, myPlayerId, players } = playerView;
-
-  // Find this player's index for identifying their personal zones
   const myIndex = players.findIndex((p) => p.id === myPlayerId);
-
-  // Discover all personal zones for this player (hand, split_hand, etc.)
   const mySuffix = `:${myIndex}`;
-  const myZones = Object.entries(zones)
-    .filter(([name]) => name.endsWith(mySuffix))
-    .filter(([, zone]) => zone.cardCount > 0);
+  const blackjack = useMemo(() => isBlackjackTable(Object.keys(zones)), [zones]);
 
-  // Other zones with visible cards (community cards, discard pile, etc.)
-  // Exclude zones where all cards are null (visibility-hidden zones)
-  const otherZones = Object.entries(zones).filter(
-    ([name, zone]) =>
-      !name.endsWith(mySuffix) && zone.cardCount > 0 && zone.cards.some((card) => card !== null),
+  // Consolidate per-player trick / battle zones into one center arena
+  const clash = useMemo(
+    () => extractTableClashCards(zones, players, myPlayerId),
+    [zones, players, myPlayerId],
   );
 
-  const hasAnyCards = myZones.length > 0 || otherZones.length > 0;
+  // Separate personal zones into: primary visible hands, books, and hidden stacks
+  const { myVisibleHands, myBooksZones, myHiddenStacks } = useMemo(() => {
+    const visibleHands: [string, FilteredZoneState][] = [];
+    const booksZones: [string, FilteredZoneState][] = [];
+    const hiddenStacks: [string, FilteredZoneState][] = [];
 
-  // Stable callback that captures the zone name for each card selection
-  const makeSelectHandler = useCallback(
-    (zoneName: string) => (cardId: CardInstanceId) => {
-      onCardSelect?.(cardId, zoneName);
-    },
-    [onCardSelect],
+    for (const [name, zone] of Object.entries(zones)) {
+      if (!name.endsWith(mySuffix) || zone.cardCount === 0) continue;
+      if (clash.consumedZoneNames.has(name)) continue;
+
+      if (isBooksZone(name)) {
+        booksZones.push([name, zone]);
+      } else if (isHiddenStackZone(zone)) {
+        hiddenStacks.push([name, zone]);
+      } else {
+        visibleHands.push([name, zone]);
+      }
+    }
+    return { myVisibleHands: visibleHands, myBooksZones: booksZones, myHiddenStacks: hiddenStacks };
+  }, [zones, mySuffix, clash.consumedZoneNames]);
+
+  // Other visible context zones (e.g. Blackjack dealer_hand, community cards)
+  // Exclude consolidated trick/battle zones and opponent books (shown compactly elsewhere)
+  const otherZones = useMemo(
+    () =>
+      Object.entries(zones).filter(
+        ([name, zone]) =>
+          !name.endsWith(mySuffix) &&
+          !clash.consumedZoneNames.has(name) &&
+          !isBooksZone(name) &&
+          zone.cardCount > 0 &&
+          zone.cards.some((card) => card !== null),
+      ),
+    [zones, mySuffix, clash.consumedZoneNames],
   );
+
+  const hasAnyCards =
+    clash.cards.length > 0 ||
+    otherZones.length > 0 ||
+    myVisibleHands.length > 0 ||
+    myBooksZones.length > 0 ||
+    myHiddenStacks.length > 0;
 
   if (!hasAnyCards) {
     return (
@@ -101,45 +364,130 @@ export function HandViewer({
 
   return (
     <div style={containerStyle}>
-      {/* Other visible zones (discard, community) — shown at top for read-only context */}
-      {otherZones.map(([name, zone]) => {
-        // For non-owner zones (e.g. discard pile), only show visible cards
-        // to avoid rendering dozens of face-down placeholders
-        const displayCards = zone.cards.filter((card): card is Card => card !== null);
-
-        return (
-          <div key={name} style={zoneStyle}>
-            <p style={zoneLabelStyle}>{formatZoneName(name)}</p>
+      {/* Top Context: Consolidated Trick / Battle Arena + Dealer / Community zones */}
+      <div style={topContextStyle}>
+        {clash.cards.length > 0 && (
+          <div style={clashPanelStyle}>
+            <span style={zoneLabelStyle}>{clash.title}</span>
             <div style={cardsRowStyle}>
-              {displayCards.map((card, index) => (
-                <CardMini
-                  key={card.id}
-                  card={card}
-                  emphasized={displayCards.length > 0 && index === displayCards.length - 1}
-                />
+              {clash.cards.map((entry) => (
+                <div key={entry.card.id} style={clashSlotStyle}>
+                  <CardMini card={entry.card} size="sm" emphasized={entry.isMine} animateDeal />
+                  <span
+                    style={{
+                      ...clashNameStyle,
+                      color: entry.isMine ? "var(--color-gold)" : "var(--color-text-muted)",
+                    }}
+                  >
+                    {entry.isMine ? "You" : entry.playerName}
+                  </span>
+                </div>
               ))}
             </div>
           </div>
-        );
-      })}
+        )}
 
-      {/* Player's personal zones — shown at bottom for thumb-friendly interaction */}
-      {myZones.map(([name, zone]) => (
-        <div key={name} style={zoneStyle}>
-          <p style={zoneLabelStyle}>{formatZoneName(name)}</p>
-          <div style={cardsRowStyle}>
-            {zone.cards.map((card, index) => (
-              <CardMini
-                key={card?.id ?? `hidden-${name}-${index}`}
-                card={card}
-                selected={card?.id === selectedCardId}
-                onSelect={onCardSelect ? makeSelectHandler(name) : undefined}
-                playable={card ? playableCardIds?.has(card.id) : undefined}
-              />
-            ))}
+        {otherZones.map(([name, zone]) => {
+          const total =
+            blackjack && name === "dealer_hand" ? computeBlackjackTotal(zone.cards) : null;
+          const displayCards =
+            name === "dealer_hand"
+              ? zone.cards
+              : zone.cards.filter((card): card is Card => card !== null);
+
+          return (
+            <div key={name} style={clashPanelStyle}>
+              <div style={zoneHeaderStyle}>
+                <span style={zoneLabelStyle}>{formatZoneName(name)}</span>
+                {total && (
+                  <span style={totalBadgeColors(total.isBlackjack, total.isBust)}>
+                    {total.label}
+                  </span>
+                )}
+              </div>
+              <div style={cardsRowStyle}>
+                {displayCards.map((card, index) => (
+                  <CardMini
+                    key={card?.id ?? `dealer-hidden-${index}`}
+                    card={card}
+                    size="sm"
+                    emphasized={
+                      card !== null && name !== "dealer_hand" && index === displayCards.length - 1
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Bottom Personal Area: Books, Collapsed Hidden Stacks, and 3D Fanned Hand */}
+      <div style={personalAreaStyle}>
+        {myBooksZones.map(([name, zone]) => {
+          const books = groupCardsIntoBooks(zone.cards);
+          return (
+            <div key={name} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={zoneHeaderStyle}>
+                <span style={zoneLabelStyle}>Your Books ({books.length})</span>
+              </div>
+              <div style={booksStripStyle}>
+                {books.map((book) => (
+                  <span key={book.rank} style={bookChipStyle}>
+                    <span>{book.rank}</span>
+                    <span style={{ opacity: 0.78, fontSize: 10 }}>
+                      {book.cards.map((c) => suitSymbol(c.suit)).join("")}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+
+        {myHiddenStacks.length > 0 && (
+          <div style={stackRowStyle}>
+            {myHiddenStacks.map(([name, zone]) => {
+              const isDeck = name.startsWith("deck:");
+              return (
+                <PersonalCardStack
+                  key={name}
+                  label={formatZoneName(name)}
+                  count={zone.cardCount}
+                  onTap={isDeck && onTapPersonalDeck ? onTapPersonalDeck : undefined}
+                  tapHint={isDeck && onTapPersonalDeck ? "Tap to Flip" : undefined}
+                />
+              );
+            })}
           </div>
-        </div>
-      ))}
+        )}
+
+        {myVisibleHands.map(([name, zone]) => {
+          const total = blackjack ? computeBlackjackTotal(zone.cards) : null;
+          return (
+            <div key={name} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <div style={zoneHeaderStyle}>
+                <span style={zoneLabelStyle}>
+                  {formatZoneName(name)} · {zone.cardCount}
+                </span>
+                {total && (
+                  <span style={totalBadgeColors(total.isBlackjack, total.isBust)}>
+                    {total.label}
+                  </span>
+                )}
+              </div>
+              <CardFan3D
+                cards={zone.cards}
+                zoneName={name}
+                selectedCardId={selectedCardId}
+                onCardSelect={onCardSelect}
+                onQuickPlay={onQuickPlay}
+                playableCardIds={playableCardIds}
+              />
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

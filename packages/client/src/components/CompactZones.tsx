@@ -1,7 +1,9 @@
 // ─── Compact Zones ─────────────────────────────────────────────────
-// Shared piles rendered compactly: the discard pile shows its top card
-// with a count badge (tap to expand), the deck shows a face-down card
-// with a count badge.
+// Shared piles rendered as tactile 3D layered stacks:
+//  - Discard pile shows stacked card edges with its top card face-up
+//    (tap to inspect the full pile)
+//  - Draw pile shows a volumetric face-down deck; when drawing is an
+//    enabled move, tapping the deck draws directly!
 
 import type React from "react";
 import type { CSSProperties } from "react";
@@ -16,15 +18,19 @@ interface CompactZonesProps {
   readonly deckZone: FilteredZoneState | null;
   readonly deckZoneName: string;
   readonly onOpenDiscard: () => void;
+  /** When provided, tapping the deck immediately triggers the Draw action. */
+  readonly onDrawFromDeck?: () => void;
 }
 
 // ─── Styles ────────────────────────────────────────────────────────
 
 const rowStyle: CSSProperties = {
   display: "flex",
-  gap: 12,
+  gap: 20,
   justifyContent: "center",
+  alignItems: "flex-start",
   flexShrink: 0,
+  padding: "4px 0",
 };
 
 const zoneStyle: CSSProperties = {
@@ -35,8 +41,9 @@ const zoneStyle: CSSProperties = {
 };
 
 const labelStyle: CSSProperties = {
-  fontSize: 11,
-  color: "var(--color-text-muted)",
+  fontSize: 10,
+  fontWeight: 700,
+  color: "rgba(230, 233, 238, 0.7)",
   textTransform: "uppercase",
   letterSpacing: 1,
 };
@@ -53,32 +60,40 @@ const cardButtonStyle: CSSProperties = {
   textAlign: "inherit",
 };
 
+const stackFrameStyle: CSSProperties = {
+  position: "relative",
+  width: 66,
+  height: 92,
+};
+
 const countBadgeStyle: CSSProperties = {
   position: "absolute",
   top: -6,
-  right: -6,
-  minWidth: 20,
-  height: 20,
-  borderRadius: "var(--radius-md)",
-  backgroundColor: "var(--color-accent)",
-  color: "#fff",
+  right: -8,
+  minWidth: 22,
+  height: 22,
+  borderRadius: "var(--radius-pill)",
+  backgroundColor: "var(--color-gold)",
+  color: "#111",
   fontSize: 11,
-  fontWeight: 700,
+  fontWeight: 800,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  padding: "0 4px",
+  padding: "0 5px",
+  boxShadow: "0 2px 6px rgba(0, 0, 0, 0.45)",
+  zIndex: 6,
 };
 
-const viewAllStyle: CSSProperties = {
+const subHintStyle: CSSProperties = {
   fontSize: 10,
-  color: "var(--color-accent)",
-  cursor: "pointer",
-  textDecoration: "underline",
+  fontWeight: 700,
+  color: "var(--color-gold)",
   background: "none",
   border: "none",
   padding: 0,
   fontFamily: "inherit",
+  letterSpacing: 0.3,
 };
 
 // ─── Component ─────────────────────────────────────────────────────
@@ -89,11 +104,72 @@ export function CompactZones({
   deckZone,
   deckZoneName,
   onOpenDiscard,
+  onDrawFromDeck,
 }: CompactZonesProps): React.JSX.Element {
   const discardTopCard = discardCards[0] ?? null;
 
   return (
     <div style={rowStyle}>
+      {deckZone != null && deckZone.cardCount > 0 && (
+        <div style={zoneStyle}>
+          <span style={labelStyle}>{formatZoneName(deckZoneName)}</span>
+          {onDrawFromDeck ? (
+            <button
+              type="button"
+              style={cardButtonStyle}
+              aria-label={`${formatZoneName(deckZoneName)}, ${deckZone.cardCount} cards. Tap to draw.`}
+              onClick={() => {
+                navigator.vibrate?.(14);
+                onDrawFromDeck();
+              }}
+            >
+              <div style={stackFrameStyle}>
+                {deckZone.cardCount >= 3 && (
+                  <div style={{ position: "absolute", top: 6, left: 6, opacity: 0.45 }}>
+                    <CardMini card={null} size="md" />
+                  </div>
+                )}
+                {deckZone.cardCount >= 2 && (
+                  <div style={{ position: "absolute", top: 3, left: 3, opacity: 0.72 }}>
+                    <CardMini card={null} size="md" />
+                  </div>
+                )}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    borderRadius: 9,
+                    boxShadow: "0 0 16px rgba(231, 194, 106, 0.45)",
+                  }}
+                >
+                  <CardMini card={null} size="md" />
+                </div>
+                <span style={countBadgeStyle}>{deckZone.cardCount}</span>
+              </div>
+            </button>
+          ) : (
+            <div style={stackFrameStyle}>
+              {deckZone.cardCount >= 3 && (
+                <div style={{ position: "absolute", top: 6, left: 6, opacity: 0.45 }}>
+                  <CardMini card={null} size="md" />
+                </div>
+              )}
+              {deckZone.cardCount >= 2 && (
+                <div style={{ position: "absolute", top: 3, left: 3, opacity: 0.72 }}>
+                  <CardMini card={null} size="md" />
+                </div>
+              )}
+              <div style={{ position: "absolute", top: 0, left: 0 }}>
+                <CardMini card={null} size="md" />
+              </div>
+              <span style={countBadgeStyle}>{deckZone.cardCount}</span>
+            </div>
+          )}
+          {onDrawFromDeck && <span style={subHintStyle}>Tap to Draw</span>}
+        </div>
+      )}
+
       {discardZone != null && discardZone.cardCount > 0 && (
         <div style={zoneStyle}>
           <span style={labelStyle}>{formatZoneName("discard")}</span>
@@ -103,24 +179,56 @@ export function CompactZones({
             aria-label={`Discard pile, ${discardZone.cardCount} cards. Tap to view all.`}
             onClick={onOpenDiscard}
           >
-            <CardMini card={discardTopCard} emphasized={discardTopCard != null} />
-            <span style={countBadgeStyle}>{discardZone.cardCount}</span>
+            <div style={stackFrameStyle}>
+              {discardZone.cardCount >= 3 && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 4,
+                    left: 3,
+                    transform: "rotate(-6deg)",
+                    opacity: 0.45,
+                  }}
+                >
+                  <CardMini card={discardCards[2] ?? null} size="md" />
+                </div>
+              )}
+              {discardZone.cardCount >= 2 && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 2,
+                    left: 1,
+                    transform: "rotate(4deg)",
+                    opacity: 0.72,
+                  }}
+                >
+                  <CardMini card={discardCards[1] ?? null} size="md" />
+                </div>
+              )}
+              <div
+                key={discardTopCard?.id ?? "empty-discard"}
+                style={{ position: "absolute", top: 0, left: 0 }}
+              >
+                <CardMini
+                  card={discardTopCard}
+                  size="md"
+                  emphasized={discardTopCard != null}
+                  animateDeal
+                />
+              </div>
+              <span style={countBadgeStyle}>{discardZone.cardCount}</span>
+            </div>
           </button>
           {discardCards.length > 1 && (
-            <button type="button" style={viewAllStyle} onClick={onOpenDiscard}>
-              View all
+            <button
+              type="button"
+              style={{ ...subHintStyle, cursor: "pointer", textDecoration: "underline" }}
+              onClick={onOpenDiscard}
+            >
+              History ({discardCards.length})
             </button>
           )}
-        </div>
-      )}
-
-      {deckZone != null && deckZone.cardCount > 0 && (
-        <div style={zoneStyle}>
-          <span style={labelStyle}>{formatZoneName(deckZoneName)}</span>
-          <div style={{ position: "relative" }}>
-            <CardMini card={null} />
-            <span style={countBadgeStyle}>{deckZone.cardCount}</span>
-          </div>
         </div>
       )}
     </div>

@@ -12,8 +12,18 @@ import type {
   PlayerView,
   ValidAction,
 } from "@card-engine/shared";
-import { getNpcScoreRows, type NpcScoreRow } from "@card-engine/host-core/catalog";
-import { hasCardSelectionAction, hasPlayCardAction, type SelectedCard } from "../lib/action-bar.js";
+import {
+  getNpcScoreRows,
+  resolveTableTheme,
+  type NpcScoreRow,
+  type TableTheme,
+} from "@card-engine/host-core/catalog";
+import {
+  buildGameAction,
+  hasCardSelectionAction,
+  hasPlayCardAction,
+  type SelectedCard,
+} from "../lib/action-bar.js";
 import {
   actionFingerprint,
   pickNewRoundAction,
@@ -39,11 +49,18 @@ export interface PlayingScreenModelInput {
 }
 
 export interface PlayingScreenModel extends CompactZoneSplit {
+  readonly tableTheme: TableTheme;
   readonly selectedCard: SelectedCard | null;
   readonly showCardSelection: boolean;
   /** Whether to dim cards the play_card condition rejects. */
   readonly highlightPlayable: boolean;
   readonly handleCardSelect: (cardId: CardInstanceId, zoneName: string) => void;
+  /** Sends play_card immediately (drag/flick up or double-tap); undefined when play_card is unavailable. */
+  readonly handleQuickPlay?: (cardId: CardInstanceId, zoneName: string) => void;
+  /** Draws directly when tapping the draw pile; undefined when draw is unavailable. */
+  readonly handleDrawFromDeck?: () => void;
+  /** Flips directly when tapping a personal deck stack (e.g. War); undefined when flip is unavailable. */
+  readonly handleTapPersonalDeck?: () => void;
   readonly handleSendAction: (action: HostAction) => void;
   /** A move is in flight: disable the move buttons. */
   readonly isActionLocked: boolean;
@@ -117,6 +134,69 @@ export function usePlayingScreenModel({
     [isActionLocked, send],
   );
 
+  // ─── Tactile direct gestures (drag-to-play, tap-deck-to-draw, tap-deck-to-flip) ──
+  const playCardValidAction = useMemo(
+    () =>
+      playerView.isMyTurn
+        ? (validActions.find((a) => a.actionName === "play_card" && a.enabled) ?? null)
+        : null,
+    [playerView.isMyTurn, validActions],
+  );
+
+  const drawValidAction = useMemo(
+    () =>
+      playerView.isMyTurn
+        ? (validActions.find((a) => a.actionName === "draw" && a.enabled) ?? null)
+        : null,
+    [playerView.isMyTurn, validActions],
+  );
+
+  const flipValidAction = useMemo(
+    () =>
+      playerView.isMyTurn
+        ? (validActions.find((a) => a.actionName === "flip" && a.enabled) ?? null)
+        : null,
+    [playerView.isMyTurn, validActions],
+  );
+
+  const handleQuickPlay = useMemo(() => {
+    if (!playCardValidAction || isActionLocked) return undefined;
+    return (cardId: CardInstanceId, zoneName: string) => {
+      const card = playerView.zones[zoneName]?.cards.find((c) => c?.id === cardId);
+      if (!card) return;
+      const action = buildGameAction(playCardValidAction, playerView.myPlayerId, {
+        cardId,
+        zoneName,
+        rank: card.rank,
+      });
+      if (action !== null) handleSendAction(action);
+    };
+  }, [
+    playCardValidAction,
+    isActionLocked,
+    playerView.zones,
+    playerView.myPlayerId,
+    handleSendAction,
+  ]);
+
+  const handleDrawFromDeck = useMemo(() => {
+    if (!drawValidAction || isActionLocked) return undefined;
+    return () => {
+      const action = buildGameAction(drawValidAction, playerView.myPlayerId, null);
+      if (action !== null) handleSendAction(action);
+    };
+  }, [drawValidAction, isActionLocked, playerView.myPlayerId, handleSendAction]);
+
+  const handleTapPersonalDeck = useMemo(() => {
+    if (!flipValidAction || isActionLocked) return undefined;
+    return () => {
+      const action = buildGameAction(flipValidAction, playerView.myPlayerId, null);
+      if (action !== null) handleSendAction(action);
+    };
+  }, [flipValidAction, isActionLocked, playerView.myPlayerId, handleSendAction]);
+
+  const tableTheme = useMemo(() => resolveTableTheme(playerView.ui), [playerView.ui]);
+
   // ─── Compact piles ──────────────────────────────────────────────
   const split = useMemo(() => splitCompactZones(playerView.zones), [playerView.zones]);
   const handPlayerView = useMemo<PlayerView>(
@@ -144,10 +224,14 @@ export function usePlayingScreenModel({
 
   return {
     ...split,
+    tableTheme,
     selectedCard,
     showCardSelection: hasCardSelectionAction(validActions),
     highlightPlayable: hasPlayCardAction(validActions),
     handleCardSelect,
+    handleQuickPlay,
+    handleDrawFromDeck,
+    handleTapPersonalDeck,
     handleSendAction,
     isActionLocked,
     actionFailure,
