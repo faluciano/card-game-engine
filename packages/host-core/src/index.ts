@@ -27,6 +27,7 @@ export {
   type UseCatalogResult,
 } from "./use-catalog";
 export { useGameOrchestrator } from "./use-game-orchestrator";
+export { resolveTableBack, type TableBackOutcome, type TableBackState } from "./hardware-back";
 export {
   useInstalledSlugs,
   useRulesetInstaller,
