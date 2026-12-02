@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { RelayDisplayHost, type RelayDisplayStatus } from "@couch-kit/display";
 import { createHostRuntimeConfig, type HostGameState, type HostAction } from "@card-engine/shared";
-import { colors, useRulesetSync } from "@card-engine/host-core";
+import { colors, useRulesetSync, useSyncErrorNotice } from "@card-engine/host-core";
 import { ScreenRouter } from "./ScreenRouter.js";
 import { RoomStatusBanner } from "./components/RoomStatusBanner.js";
 import { rulesetStore } from "./storage/web-ruleset-store.js";
@@ -41,8 +41,9 @@ function DisplayRoom({ onNewRoom }: { readonly onNewRoom: () => void }): React.J
   const state = useSyncExternalStore(display.subscribe, display.getState);
 
   // Host-side ruleset orchestration (seeds built-ins, handles install/uninstall
-  // requested by phones) — the same hooks the Android TV host runs.
-  useRulesetSync(rulesetStore, state, display.dispatch);
+  // requested by phones) — the same hooks the Android TV host runs. A failed
+  // install would otherwise only flip the phone's button back to "Get".
+  const syncNotice = useSyncErrorNotice(useRulesetSync(rulesetStore, state, display.dispatch));
 
   const joinUrl =
     CONTROLLER_URL && roomId
@@ -62,6 +63,24 @@ function DisplayRoom({ onNewRoom }: { readonly onNewRoom: () => void }): React.J
     >
       <RoomStatusBanner status={status} onNewRoom={onNewRoom} />
       <ScreenRouter state={state} dispatch={display.dispatch} joinUrl={joinUrl} roomId={roomId} />
+      {syncNotice !== null && (
+        <div
+          role="status"
+          style={{
+            position: "fixed",
+            left: 32,
+            right: 32,
+            bottom: 24,
+            padding: "14px 20px",
+            borderRadius: 12,
+            backgroundColor: colors.surfaceRaised,
+            borderLeft: `6px solid ${colors.danger}`,
+            fontSize: 18,
+          }}
+        >
+          {syncNotice}
+        </div>
+      )}
     </div>
   );
 }

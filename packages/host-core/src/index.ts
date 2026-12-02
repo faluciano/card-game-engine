@@ -37,6 +37,7 @@ export {
   type RulesetHookStatus,
 } from "./ruleset-hooks";
 export { useRulesetSync, type RulesetSyncStatus } from "./use-ruleset-sync";
+export { pickSyncError, SYNC_ERROR_NOTICE_MS, useSyncErrorNotice } from "./use-sync-error-notice";
 export {
   useRulesetStore,
   type ImportResult,
