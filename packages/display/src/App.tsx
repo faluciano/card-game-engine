@@ -1,13 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { RelayDisplayHost, type RelayDisplayStatus } from "@couch-kit/display";
-import {
-  authorizeHostAction,
-  hostReducer,
-  createHostInitialState,
-  createHostClientView,
-  type HostGameState,
-  type HostAction,
-} from "@card-engine/shared";
+import { createHostRuntimeConfig, type HostGameState, type HostAction } from "@card-engine/shared";
 import { colors, useRulesetSync } from "@card-engine/host-core";
 import { ScreenRouter } from "./ScreenRouter.js";
 import { RoomStatusBanner } from "./components/RoomStatusBanner.js";
@@ -37,15 +30,8 @@ function DisplayRoom({ onNewRoom }: { readonly onNewRoom: () => void }): React.J
       url: RELAY_URL,
       onRoomCode: setRoomId,
       onStatusChange: setStatus,
-      reducer: hostReducer,
-      initialState: createHostInitialState(),
-      // Phones may only play their own cards and manage the library; the
-      // reason for a refusal goes back to the phone that sent it.
-      authorizeAction: authorizeHostAction,
-      // Each phone receives only its own hand and the moves it may make.
-      // Without this the whole engine state — every hand — goes to every
-      // player, and hiding cards is left to the client's good manners.
-      project: createHostClientView,
+      // Reducer, action guard and per-player projection: see createHostRuntimeConfig.
+      ...createHostRuntimeConfig(),
     });
     return display;
   });
