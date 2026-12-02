@@ -5,6 +5,7 @@
 
 import { useCallback, useMemo } from "react";
 import type { CardGameRuleset, HostAction, HostGameState } from "@card-engine/shared";
+import { getStartEligibility } from "@card-engine/shared";
 
 // ─── Types ─────────────────────────────────────────────────────────
 
@@ -24,6 +25,8 @@ export type LobbyModel =
       /** "2 / 2–4 players" */
       readonly playerCountLabel: string;
       readonly canStart: boolean;
+      /** Why Start is disabled ("Waiting for 1 more player"), or null when it isn't. */
+      readonly startBlockedReason: string | null;
       readonly start: () => void;
       readonly back: () => void;
     };
@@ -65,7 +68,11 @@ export function useLobbyModel(
   const playerList = useMemo(() => toPlayerList(state.players), [state.players]);
 
   const connectedCount = countConnected(playerList);
-  const canStart = ruleset !== null && connectedCount >= min;
+  // The reducer's START_GAME rule, so Start is never enabled for a start the
+  // reducer would refuse (too many players, or only disconnected ones).
+  const eligibility = ruleset ? getStartEligibility(state.players, ruleset) : null;
+  const canStart = eligibility?.canStart === true;
+  const startBlockedReason = eligibility && !eligibility.canStart ? eligibility.reason : null;
 
   const start = useCallback(() => {
     if (!canStart) return;
@@ -90,6 +97,7 @@ export function useLobbyModel(
     connectedCount,
     playerCountLabel: formatPlayerCount(connectedCount, min, max),
     canStart,
+    startBlockedReason,
     start,
     back,
   };

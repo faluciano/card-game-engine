@@ -28,3 +28,4 @@ export {
   hostReducer,
 } from "./host-reducer";
 export { createHostRuntimeConfig, type HostRuntimeConfig } from "./host-runtime-config";
+export { getStartEligibility, type StartEligibility } from "./start-eligibility";

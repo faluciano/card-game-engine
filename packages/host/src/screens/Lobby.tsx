@@ -41,6 +41,9 @@ export function Lobby(): React.JSX.Element {
       {/* Right panel: player list + controls */}
       <View style={styles.rightPanel}>
         <Text style={styles.playerCountLabel}>{model.playerCountLabel}</Text>
+        {model.startBlockedReason !== null && (
+          <Text style={styles.startBlockedReason}>{model.startBlockedReason}</Text>
+        )}
 
         <ScrollView style={styles.playerList} contentContainerStyle={styles.playerListContent}>
           {model.playerList.length === 0 ? (
@@ -56,7 +59,11 @@ export function Lobby(): React.JSX.Element {
               it unlocks (hasTVPreferredFocus re-requests focus when it flips). */}
           <LobbyButton
             label="Start Game"
-            accessibilityLabel={model.canStart ? "Start game" : "Start game, waiting for players"}
+            accessibilityLabel={
+              model.startBlockedReason === null
+                ? "Start game"
+                : `Start game, ${model.startBlockedReason}`
+            }
             onPress={model.start}
             disabled={!model.canStart}
             isPrimary
@@ -186,6 +193,12 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 26,
     fontWeight: "600",
+    marginBottom: 20,
+  },
+  startBlockedReason: {
+    color: colors.warning,
+    fontSize: 20,
+    marginTop: -12,
     marginBottom: 20,
   },
   playerList: {

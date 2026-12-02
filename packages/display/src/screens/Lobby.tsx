@@ -44,6 +44,9 @@ export function Lobby({
       {/* Right panel: player list + controls */}
       <div style={styles.rightPanel}>
         <div style={styles.playerCountLabel}>{model.playerCountLabel}</div>
+        {model.startBlockedReason !== null && (
+          <div style={styles.startBlockedReason}>{model.startBlockedReason}</div>
+        )}
 
         <div style={styles.playerList}>
           {model.playerList.length === 0 ? (
@@ -157,6 +160,12 @@ const styles = {
     color: colors.textMuted,
     fontSize: 26,
     fontWeight: 600,
+    marginBottom: 20,
+  },
+  startBlockedReason: {
+    color: colors.warning,
+    fontSize: 20,
+    marginTop: -12,
     marginBottom: 20,
   },
   playerList: {
