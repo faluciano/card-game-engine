@@ -234,6 +234,7 @@ In blackjack, every connected human is a `player`, and one AI-controlled
 `dealer` is created automatically.
 
 Role names are referenced throughout the ruleset:
+
 - Zones use role names as `owners` to control who has access.
 - Visibility rules reference roles to determine who can see which cards.
 - The engine uses `isHuman: false` roles to drive automatic AI behavior.
@@ -640,6 +641,7 @@ checks if the action is generically available (before a specific card is selecte
 ## 8. Expressions
 
 Expressions are the glue that connects everything. They appear in:
+
 - Phase transition `when` clauses
 - Action `condition` fields
 - Action `effect` arrays
@@ -912,6 +914,7 @@ Two ways to read a numeric variable:
    or score takes precedence.
 
 For string variables, use `get_str_var(name)`:
+
 ```
 get_str_var("current_suit") != "none"
 ```
@@ -988,6 +991,7 @@ without `"public": true` are hidden from clients.
 ### Reset Behavior
 
 Variables reset to their `initial` values (from the `variables` manifest) when:
+
 - `reset_round()` is called
 - A new round begins via the `handleResetRound` action
 
@@ -1570,6 +1574,7 @@ other trick-taking games.
 ### Core Concepts
 
 In a trick-taking game:
+
 1. Each player plays one card per trick
 2. Players must follow the led suit if they can (follow-suit obligation)
 3. The highest card in the led suit wins the trick (unless trumped)

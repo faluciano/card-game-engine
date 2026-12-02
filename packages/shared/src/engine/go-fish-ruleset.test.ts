@@ -8,7 +8,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createInitialState, createReducer } from "./interpreter";
+import { createEngine, createInitialState, createReducer } from "./interpreter";
 import { loadRuleset } from "../schema/index";
 import { getValidActions } from "./action-validator";
 import type { PlayerId, GameSessionId, Player, CardGameState, GameReducer } from "../types/index";
@@ -331,5 +331,72 @@ describe("Go Fish ruleset", () => {
         }
       }
     });
+  });
+});
+
+// ─── Declare Param Validation ──────────────────────────────────────
+
+describe("Go Fish ask params", () => {
+  function askResult(
+    paramsFor: (actor: number) => Readonly<Record<string, string | number | boolean>>,
+  ) {
+    const ruleset = loadGoFish();
+    const engine = createEngine(ruleset);
+    const initial = createInitialState(
+      ruleset,
+      "go-fish-session" as GameSessionId,
+      makePlayers(2),
+      FIXED_SEED,
+    );
+    const started = engine.apply(initial, { kind: "start_game" });
+    if (started.kind !== "applied") throw new Error(started.reason);
+    const state = started.state;
+    const actor = state.currentPlayerIndex;
+    const heldRank = state.zones[`hand:${actor}`]!.cards[0]!.rank;
+    return engine.apply(state, {
+      kind: "declare",
+      playerId: state.players[actor]!.id,
+      declaration: "ask",
+      params: { rank: heldRank, ...paramsFor(actor) },
+    });
+  }
+
+  it("rejects a target that is not a whole seat index instead of crashing", () => {
+    const result = askResult(() => ({ target: 0.5 }));
+    expect(result).toEqual({
+      kind: "rejected",
+      reason: "Parameter 'target' must be another player",
+    });
+  });
+
+  it("rejects an out-of-range or non-number target", () => {
+    for (const target of [-1, 2, "1"]) {
+      expect(askResult(() => ({ target })).kind).toBe("rejected");
+    }
+  });
+
+  it("rejects asking yourself", () => {
+    expect(askResult((actor) => ({ target: actor })).kind).toBe("rejected");
+  });
+
+  it("rejects a missing target", () => {
+    const ruleset = loadGoFish();
+    const engine = createEngine(ruleset);
+    const initial = createInitialState(
+      ruleset,
+      "go-fish-session" as GameSessionId,
+      makePlayers(2),
+      FIXED_SEED,
+    );
+    const started = engine.apply(initial, { kind: "start_game" });
+    if (started.kind !== "applied") throw new Error(started.reason);
+    const state = started.state;
+    const result = engine.apply(state, {
+      kind: "declare",
+      playerId: state.players[state.currentPlayerIndex]!.id,
+      declaration: "ask",
+      params: { rank: "A" },
+    });
+    expect(result).toEqual({ kind: "rejected", reason: "Missing parameter 'target'" });
   });
 });

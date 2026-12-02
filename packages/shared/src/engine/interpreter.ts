@@ -439,7 +439,6 @@ function handlePlayCard(
   // ── Move the card between zones ────────────────────────────────
   const zones = { ...state.zones };
   const fromZone = zones[action.fromZone]!;
-  const toZone = zones[action.toZone]!;
 
   const cardIndex = fromZone.cards.findIndex((c) => c.id === action.cardId);
   if (cardIndex === -1) {
@@ -448,6 +447,7 @@ function handlePlayCard(
 
   const card = fromZone.cards[cardIndex]!;
   zones[action.fromZone] = { ...fromZone, cards: fromZone.cards.filter((_, i) => i !== cardIndex) };
+  const toZone = zones[action.toZone]!;
   zones[action.toZone] = { ...toZone, cards: [card, ...toZone.cards] };
 
   let newState: CardGameState = { ...state, zones };
@@ -487,13 +487,12 @@ function handleDrawCard(
 
   const zones = { ...state.zones };
   const fromZone = zones[action.fromZone]!;
-  const toZone = zones[action.toZone]!;
 
   const fromCards = [...fromZone.cards];
   const drawnCards = fromCards.splice(0, action.count);
 
   zones[action.fromZone] = { ...fromZone, cards: fromCards };
-  zones[action.toZone] = { ...toZone, cards: [...toZone.cards, ...drawnCards] };
+  appendCards(zones, action.toZone, drawnCards);
 
   return applied(commit({ ...state, zones }, action, rt.now));
 }
@@ -757,38 +756,28 @@ interface Draft {
 
 function createDraft(source: CardGameState): Draft {
   const state: StateDraft = { ...source };
-  let zonesCloned = false;
-  let scoresCloned = false;
-  let variablesCloned = false;
-  let stringVariablesCloned = false;
 
+  // Copy-on-write keyed on identity, not a "cloned" flag: a record is still
+  // shared while the draft holds the source's object. An effect that swaps
+  // in a fresh record (a round reset) has already made it private, and a
+  // flag would clone the source's stale copy back over it.
   return {
     state,
     zones() {
-      if (!zonesCloned) {
-        state.zones = { ...source.zones };
-        zonesCloned = true;
-      }
+      if (state.zones === source.zones) state.zones = { ...source.zones };
       return state.zones;
     },
     scores() {
-      if (!scoresCloned) {
-        state.scores = { ...source.scores };
-        scoresCloned = true;
-      }
+      if (state.scores === source.scores) state.scores = { ...source.scores };
       return state.scores;
     },
     variables() {
-      if (!variablesCloned) {
-        state.variables = { ...source.variables };
-        variablesCloned = true;
-      }
+      if (state.variables === source.variables) state.variables = { ...source.variables };
       return state.variables;
     },
     stringVariables() {
-      if (!stringVariablesCloned) {
+      if (state.stringVariables === source.stringVariables) {
         state.stringVariables = { ...source.stringVariables };
-        stringVariablesCloned = true;
       }
       return state.stringVariables;
     },
@@ -985,7 +974,7 @@ function applyDrawEffect(draft: Draft, params: TransferParams): void {
   const drawnCards = fromCards.splice(0, count);
 
   zones[from] = { ...fromZone, cards: fromCards };
-  zones[targetName] = { ...target, cards: [...target.cards, ...drawnCards] };
+  appendCards(zones, targetName, drawnCards);
 }
 
 /**
@@ -1180,17 +1169,31 @@ function applyIncVarEffect(draft: Draft, params: IncVarParams): void {
  * If the source zone has fewer cards than `count`, moves all available.
  * Preserves card state (faceUp, etc.).
  */
+/**
+ * Appends cards to a zone in a writable zones map. Reads the zone at call
+ * time, after the source was written, so moving cards from a zone into
+ * itself sends them to the end instead of duplicating them.
+ */
+function appendCards(
+  zones: Record<string, ZoneState>,
+  zoneName: string,
+  cards: readonly Card[],
+): void {
+  const zone = zones[zoneName]!;
+  zones[zoneName] = { ...zone, cards: [...zone.cards, ...cards] };
+}
+
 function applyMoveTopEffect(draft: Draft, params: TransferParams): void {
   const { from, to, count } = params;
   const fromZone = requireZone(draft, "move_top", from);
-  const toZone = requireZone(draft, "move_top", to);
+  requireZone(draft, "move_top", to);
 
   const zones = draft.zones();
   const fromCards = [...fromZone.cards];
   const movedCards = fromCards.splice(0, count);
 
   zones[from] = { ...fromZone, cards: fromCards };
-  zones[to] = { ...toZone, cards: [...toZone.cards, ...movedCards] };
+  appendCards(zones, to, movedCards);
 }
 
 /**
@@ -1213,11 +1216,11 @@ function applyFlipTopEffect(draft: Draft, params: FlipTopParams): void {
 function applyMoveAllEffect(draft: Draft, params: MoveAllParams): void {
   const { from, to } = params;
   const fromZone = requireZone(draft, "move_all", from);
-  const toZone = requireZone(draft, "move_all", to);
+  requireZone(draft, "move_all", to);
 
   const zones = draft.zones();
   zones[from] = { ...fromZone, cards: [] };
-  zones[to] = { ...toZone, cards: [...toZone.cards, ...fromZone.cards] };
+  appendCards(zones, to, fromZone.cards);
 }
 
 /**
@@ -1228,7 +1231,7 @@ function applyMoveAllEffect(draft: Draft, params: MoveAllParams): void {
 function applyMoveRankEffect(draft: Draft, params: MoveRankParams): void {
   const { from, to, rank } = params;
   const fromZone = requireZone(draft, "move_rank", from);
-  const toZone = requireZone(draft, "move_rank", to);
+  requireZone(draft, "move_rank", to);
 
   const matching = fromZone.cards.filter((card) => card.rank === rank);
   if (matching.length === 0) return;
@@ -1236,7 +1239,7 @@ function applyMoveRankEffect(draft: Draft, params: MoveRankParams): void {
 
   const zones = draft.zones();
   zones[from] = { ...fromZone, cards: remaining };
-  zones[to] = { ...toZone, cards: [...toZone.cards, ...matching] };
+  appendCards(zones, to, matching);
 }
 
 /**

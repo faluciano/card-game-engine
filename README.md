@@ -75,7 +75,7 @@ card-game-engine/
 
 ### Prerequisites
 
-- [Bun](https://bun.sh/) 1.4.2 (pinned by `packageManager` in `package.json`)
+- [Bun](https://bun.sh/), at the version pinned by `packageManager` in `package.json`
 - Android TV device or emulator (for running the host)
 - Modern browser (for client development)
 
@@ -103,9 +103,10 @@ Tests use Vitest. Run them from each package directory:
 cd packages/shared    && bunx vitest run
 cd packages/host-core && bunx vitest run
 cd packages/host      && bunx vitest run
+cd packages/client    && bunx vitest run
 ```
 
-The shared suite covers the engine core (expression evaluator, builtins, interpreter, PRNG, schema validation and meta fields, player views, game phases, integration scenarios); host-core covers catalog fetching, URL import, install hooks, and the screen models; host covers storage and file import. The display package is verified via `tsc` type-checking and a Vite production build.
+The shared suite covers the engine core (expression evaluator, builtins, interpreter, PRNG, schema validation and meta fields, player views, game phases, integration scenarios); host-core covers catalog fetching, URL import, install hooks, and the screen models; host covers storage; client covers the controller's pure helpers (catalog filters and installs, the action lock, action bar, cards, round results). The display package is verified via `tsc` type-checking and a Vite production build.
 
 ### Build and Deploy
 

@@ -32,7 +32,7 @@ bun run schema:check     # Fail if the JSON Schema drifted from the Zod schema
 bun run catalog          # Generate catalog.json from rulesets
 ```
 
-Bun is pinned by `packageManager` in the root `package.json` (1.4.2); workflows read it via `bun-version-file`.
+Bun is pinned by `packageManager` in the root `package.json`; workflows read it via `bun-version-file`.
 
 `packages/shared/src/schema/cardgame.v1.schema.json` is generated — edit `validation.ts` and run `bun run schema:generate` instead of editing it by hand.
 
