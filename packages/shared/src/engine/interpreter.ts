@@ -391,8 +391,8 @@ function handleStartGame(state: CardGameState, rt: Runtime): ApplyResult {
     rt.now,
   );
 
-  // Run automatic phases (e.g., deal phase in blackjack)
-  return applied(runAutomaticPhases(started, rt));
+  // Enter the first phase and run any chained automatic phases (e.g., deal)
+  return applied(enterCurrentPhaseAndRunAuto(started, rt));
 }
 
 /**
@@ -575,14 +575,14 @@ function handleResetRound(state: CardGameState, rt: Runtime): ApplyResult {
     currentPhase: state.ruleset.phases[0]!.name,
     version: state.version + 1,
   };
-  return applied(runAutomaticPhases(newState, rt));
+  return applied(enterCurrentPhaseAndRunAuto(newState, rt));
 }
 
 /**
  * Starts a new game with the same players after the previous one finished:
  * every card goes back to the deck face-down, all variables (including
  * `cumulative_score_*`) return to their initial values, and the first
- * automatic phases run again (shuffle, deal).
+ * phase's `onEnter` and any chained automatic phases run again (shuffle, deal).
  */
 function startNewGame(state: CardGameState, rt: Runtime): CardGameState {
   const allCards = Object.values(state.zones).flatMap((zone) =>
@@ -602,10 +602,10 @@ function startNewGame(state: CardGameState, rt: Runtime): CardGameState {
     stringVariables: getInitialStringVariables(state.ruleset.variables),
     version: state.version + 1,
   };
-  return runAutomaticPhases(newState, rt);
+  return enterCurrentPhaseAndRunAuto(newState, rt);
 }
 
-// ─── Automatic Phase Execution ─────────────────────────────────────
+// ─── Phase Lifecycle & Automatic Phase Execution ───────────────────
 
 /** Safety limit for automatic phase loops to prevent infinite loops. */
 const MAX_PHASE_ITERATIONS = 50;
@@ -620,7 +620,7 @@ function findPhase(phaseMachine: PhaseMachine, name: string): PhaseDefinition | 
 }
 
 /**
- * Evaluates a phase hook (`onEnter` / `onStep`) with an effect-flushing
+ * Evaluates a phase hook (`onEnter` / `onStep` / `onExit`) with an effect-flushing
  * context, so `while()` loops see effects applied between iterations
  * (e.g., drawn cards), then applies any remaining unflushed effects.
  */
@@ -637,37 +637,57 @@ function runHook(state: CardGameState, expressions: readonly string[], rt: Runti
 }
 
 /**
- * Runs automatic phases in sequence until a non-automatic phase is reached
- * or no transition is available.
+ * Exits `fromPhase` (running its `onExit` hook while `currentPhase` is still
+ * `fromPhase.name`) and moves state into `nextPhaseName`.
  */
-function runAutomaticPhases(state: CardGameState, rt: Runtime): CardGameState {
+function transitionToPhase(
+  state: CardGameState,
+  fromPhase: PhaseDefinition,
+  nextPhaseName: string,
+  rt: Runtime,
+): CardGameState {
+  const exited =
+    fromPhase.onExit && fromPhase.onExit.length > 0 ? runHook(state, fromPhase.onExit, rt) : state;
+  return enterPhase(exited, nextPhaseName);
+}
+
+/**
+ * Runs the current phase's `onEnter` hook (for any phase kind) and, while the
+ * phase is `automatic` and a transition fires, runs `onExit`, switches to the
+ * next phase, and repeats until a non-automatic phase is reached or no
+ * transition matches.
+ */
+function enterCurrentPhaseAndRunAuto(state: CardGameState, rt: Runtime): CardGameState {
   let current = state;
 
   for (let iterations = 0; iterations < MAX_PHASE_ITERATIONS; iterations++) {
-    if (!rt.phaseMachine.isAutomaticPhase(current.currentPhase)) break;
-
     const phase = rt.phaseMachine.getPhase(current.currentPhase);
     if (phase.onEnter && phase.onEnter.length > 0) {
       current = runHook(current, phase.onEnter, rt);
     }
 
+    if (phase.kind !== "automatic") break;
+
     const transition = rt.phaseMachine.evaluateTransitions(current);
     if (transition.kind === "stay") break;
 
-    current = enterPhase(current, transition.nextPhase);
+    current = transitionToPhase(current, phase, transition.nextPhase, rt);
   }
 
   return current;
 }
 
 /**
- * If a transition fires from the current phase, enters the next phase and
- * runs any automatic phases that follow. Returns null when staying put.
+ * If a transition fires from the current phase, runs its `onExit` hook, enters
+ * the next phase (running its `onEnter` hook), and runs any automatic phases
+ * that follow. Returns null when staying put.
  */
 function followTransition(state: CardGameState, rt: Runtime): CardGameState | null {
   const transition = rt.phaseMachine.evaluateTransitions(state);
   if (transition.kind === "stay") return null;
-  return runAutomaticPhases(enterPhase(state, transition.nextPhase), rt);
+  const fromPhase = rt.phaseMachine.getPhase(state.currentPhase);
+  const entered = transitionToPhase(state, fromPhase, transition.nextPhase, rt);
+  return enterCurrentPhaseAndRunAuto(entered, rt);
 }
 
 /** {@link followTransition}, returning the input state unchanged when staying. */

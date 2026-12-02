@@ -117,7 +117,7 @@ export interface PhaseDefinition {
   readonly kind: PhaseKind;
   readonly actions: readonly PhaseAction[];
   readonly transitions: readonly PhaseTransition[];
-  /** Lifecycle hook: expressions executed when entering an automatic phase. */
+  /** Lifecycle hook: expressions executed when entering any phase. */
   readonly onEnter?: readonly Expression[];
   /**
    * Lifecycle hook: expressions executed once per host-driven step while
@@ -125,7 +125,7 @@ export interface PhaseDefinition {
    * paced sequences — e.g., a dealer drawing one card at a time with a delay.
    */
   readonly onStep?: readonly Expression[];
-  /** Lifecycle hook: expressions executed when leaving any phase (not yet implemented). */
+  /** Lifecycle hook: expressions executed when leaving any phase via a transition. */
   readonly onExit?: readonly Expression[];
   /** For turn_based phases: how turn order advances. */
   readonly turnOrder?: "clockwise" | "counterclockwise" | "fixed";
