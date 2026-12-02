@@ -346,12 +346,13 @@ const StoreCard = React.memo(function StoreCard({
       )}
       <div style={styles.cardVersion}>v{game.version}</div>
       <div style={styles.actionsRow}>
-        {actions.map((action) => (
+        {actions.map((action, slot) => (
           <Button
-            key={action.label}
+            // biome-ignore lint/suspicious/noArrayIndexKey: the slot is the button's identity; its label changes as the install progresses
+            key={slot}
             label={action.label}
-            variant={action.variant === "disabled" ? "secondary" : action.variant}
-            disabled={action.variant === "disabled"}
+            variant={action.onPress ? action.variant : "secondary"}
+            disabled={!action.onPress}
             onPress={action.onPress}
             style={styles.pillButton}
             labelStyle={styles.pillLabel}
