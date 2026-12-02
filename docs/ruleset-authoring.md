@@ -333,16 +333,16 @@ Three kinds of phases exist:
 
 Every phase has these fields:
 
-| Field                  | Type                                            | Description                                                                                                                                                         |
-| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                 | `string`                                        | Unique identifier for this phase. Referenced by transitions.                                                                                                        |
-| `kind`                 | `"automatic" \| "turn_based" \| "all_players"`  | How the phase advances.                                                                                                                                             |
-| `actions`              | `array`                                         | Available player actions (empty for `automatic` phases).                                                                                                            |
-| `transitions`          | `array`                                         | Ordered list of `{ to, when }` transition rules.                                                                                                                    |
-| `onEnter`              | `string[]?`                                     | Expressions executed in order when the phase is entered. Replaces the former `automaticSequence` field.                                                             |
-| `onExit`               | `string[]?`                                     | Expressions executed when the phase is exited (available in schema, **not yet implemented** in the engine).                                                         |
-| `turnOrder`            | `"clockwise" \| "counterclockwise" \| "fixed"?` | Turn order for `turn_based` phases.                                                                                                                                 |
-| `autoEndTurnCondition` | `string?`                                       | Expression evaluated after each player action. If `true`, the player's turn ends automatically. Useful for shedding games where playing a card should end the turn. |
+| Field                  | Type                                            | Description                                                                                                                                                            |
+| ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                 | `string`                                        | Unique identifier for this phase. Referenced by transitions.                                                                                                           |
+| `kind`                 | `"automatic" \| "turn_based" \| "all_players"`  | How the phase advances.                                                                                                                                                |
+| `actions`              | `array`                                         | Available player actions (empty for `automatic` phases).                                                                                                               |
+| `transitions`          | `array`                                         | Ordered list of `{ to, when }` transition rules.                                                                                                                       |
+| `onEnter`              | `string[]?`                                     | Expressions executed in order when the phase is entered (works on `automatic`, `turn_based`, and `all_players` phases). Replaces the former `automaticSequence` field. |
+| `onExit`               | `string[]?`                                     | Expressions executed in order when a transition leaves the phase, before switching to and entering the next phase.                                                     |
+| `turnOrder`            | `"clockwise" \| "counterclockwise" \| "fixed"?` | Turn order for `turn_based` phases.                                                                                                                                    |
+| `autoEndTurnCondition` | `string?`                                       | Expression evaluated after each player action. If `true`, the player's turn ends automatically. Useful for shedding games where playing a card should end the turn.    |
 
 ### Blackjack Phase Flow
 
@@ -382,9 +382,11 @@ before players act.
 ```
 
 The `onExit` field has the same format as `onEnter` — an array of expression
-strings. It is defined in the schema and accepted by the parser, but **not yet
-implemented** in the engine. It is reserved for future use (e.g., cleanup logic
-when leaving a phase).
+strings. Whenever a phase transition fires (whether from an `automatic`,
+`turn_based`, or `all_players` phase, including paced `onStep` phases once their
+exit transition matches), the engine executes the outgoing phase's `onExit`
+expressions before switching `currentPhase` and running the incoming phase's
+`onEnter`.
 
 ```json
 {
