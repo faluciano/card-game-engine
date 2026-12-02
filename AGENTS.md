@@ -68,6 +68,7 @@ cd packages/shared && bunx vitest
 ### CI Pipeline (GitHub Actions)
 
 CI (`ci.yml`) runs on every push to `main` and every PR, in parallel jobs:
+
 1. Lint: `bunx biome ci .`
 2. `bun run typecheck` + `bun run build:client` + `bun run build:display`
 3. `bunx vitest run` in shared, host-core, host, client (matrix; shared and host-core with coverage)
@@ -82,7 +83,6 @@ Shared setup (Bun from `packageManager`, install cache, frozen install) lives in
 ### Formatting
 
 Formatting and linting are enforced by [Biome](https://biomejs.dev) (`biome.json` at the root). Run `bun run lint` to check and `bun run format` to fix; CI runs the check on every PR. Use a `// biome-ignore <rule>: <reason>` comment for deliberate exceptions.
-
 
 - **2-space indentation** (spaces, not tabs)
 - **Double quotes** for strings
