@@ -6,9 +6,9 @@
 
 import type React from "react";
 import { useMemo, useState } from "react";
+import type { AutoTransport } from "@couch-kit/client";
 import {
   useGameClient,
-  createRelayTransport,
   useRelayRoom,
   describeRelayError,
   normalizeRoomCode,
@@ -25,11 +25,12 @@ import { ResultScreen } from "./screens/ResultScreen.js";
 import { Toast } from "./components/Toast.js";
 import { ConnectionIndicator } from "./components/ConnectionIndicator.js";
 import { ScreenTransition } from "./components/ScreenTransition.js";
+import { chooseControllerTransport } from "./lib/controller-transport.js";
 
 const STORAGE_KEY = "ck_player_name";
 
 // The relay that carries the room (`?room=CODE`) between the phones and the
-// browser display. Fixed at build time on purpose: a `?relay=` link would let
+// browser display. A controller the TV served joins the TV directly instead. Fixed at build time on purpose: a `?relay=` link would let
 // anyone who can show a player a QR code point their phone at another relay.
 const RELAY_URL = import.meta.env.VITE_RELAY_URL ?? "wss://couch-kit-relay.faluciano.workers.dev";
 
@@ -44,26 +45,32 @@ function readStoredName(): string | null {
 
 // ─── App (Name Gate) ───────────────────────────────────────────────
 
+/** A transport the controller can connect with. */
+type ConnectableTransport = Exclude<AutoTransport, { kind: "none" }>;
+
 export function App(): React.JSX.Element {
   const { roomId, setRoomId } = useRelayRoom();
 
-  // The room comes first: it is the connection prerequisite, and the client
-  // must not mount without one — with no relay transport `useGameClient` falls
-  // back to a LAN socket that cannot exist on a hosted controller, and those
-  // retries would drown out anything this screen reports. Scanning the QR fills
-  // the code in, so that path is unchanged.
-  if (!roomId) return <JoinScreen onJoin={setRoomId} />;
+  // Scanning the TV's QR code opens this page from the TV itself, which
+  // selects the TV's game server; a room code selects the relay. With
+  // neither (a hosted page and no code) there is nothing to connect to, so
+  // ask for a code rather than mount a client that can only fail.
+  const transport = useMemo(
+    () => chooseControllerTransport({ relayUrl: RELAY_URL, roomId }),
+    [roomId],
+  );
+  if (transport.kind === "none") return <JoinScreen onJoin={setRoomId} />;
 
-  return <NameGate key={roomId} roomId={roomId} onRejoin={setRoomId} />;
+  return <NameGate key={transport.connectionKey} transport={transport} onRejoin={setRoomId} />;
 }
 
 // ─── Name Gate ─────────────────────────────────────────────────────
 
 function NameGate({
-  roomId,
+  transport,
   onRejoin,
 }: {
-  readonly roomId: string;
+  readonly transport: ConnectableTransport;
   readonly onRejoin: (code: string) => void;
 }): React.JSX.Element {
   const [playerName, setPlayerName] = useState<string | null>(readStoredName);
@@ -85,7 +92,7 @@ function NameGate({
 
   return (
     <GameClient
-      roomId={roomId}
+      transport={transport}
       onRejoin={onRejoin}
       playerName={playerName}
       onChangeName={() => {
@@ -103,14 +110,14 @@ function NameGate({
 // ─── Game Client ───────────────────────────────────────────────────
 
 interface GameClientProps {
-  readonly roomId: string;
+  readonly transport: ConnectableTransport;
   readonly onRejoin: (code: string) => void;
   readonly playerName: string;
   readonly onChangeName: () => void;
 }
 
 function GameClient({
-  roomId,
+  transport,
   onRejoin,
   playerName,
   onChangeName,
@@ -123,20 +130,15 @@ function GameClient({
     useGameClient<HostClientView, HostAction>({
       initialState: EMPTY_CLIENT_VIEW,
       name: playerName,
-      createTransport: createRelayTransport({
-        url: RELAY_URL,
-        roomId,
-        // The relay dropped one frame (too large, malformed) but kept the
-        // session. A move it carried times out as failed and shows a toast.
-        onRelayError: (code, message) => console.warn(`[relay] ${code}: ${message}`),
-      }),
+      createTransport: transport.createTransport,
       // A new code connects to the new room at once, with a fresh retry budget.
-      connectionKey: roomId,
+      connectionKey: transport.connectionKey,
     });
 
   // After a final relay error (wrong or expired code, a busy server) the
   // player may enter the same code again — say, once the display is up.
   // Setting an unchanged code changes nothing, so retry it explicitly.
+  const roomId = transport.kind === "relay" ? transport.roomId : null;
   const handleJoin = (code: string): void => {
     if (normalizeRoomCode(code) === roomId) reconnect();
     else onRejoin(code);
