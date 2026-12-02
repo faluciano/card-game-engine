@@ -19,7 +19,7 @@
       "dependencies": {
         "@card-engine/host-core": "workspace:*",
         "@card-engine/shared": "workspace:*",
-        "@couch-kit/client": "0.22.1",
+        "@couch-kit/client": "0.23.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -38,8 +38,8 @@
       "dependencies": {
         "@card-engine/host-core": "workspace:*",
         "@card-engine/shared": "workspace:*",
-        "@couch-kit/core": "0.11.3",
-        "@couch-kit/display": "0.7.8",
+        "@couch-kit/core": "0.12.0",
+        "@couch-kit/display": "0.8.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "react-qr-code": "^2.2.0",
@@ -58,8 +58,8 @@
       "dependencies": {
         "@card-engine/host-core": "workspace:*",
         "@card-engine/shared": "workspace:*",
-        "@couch-kit/core": "0.11.3",
-        "@couch-kit/host": "2.3.0",
+        "@couch-kit/core": "0.12.0",
+        "@couch-kit/host": "2.4.0",
         "expo": "~58.1.0",
         "expo-build-properties": "~58.0.12",
         "expo-file-system": "~58.0.15",
@@ -71,7 +71,7 @@
         "react-native-svg": "15.16.2",
       },
       "devDependencies": {
-        "@couch-kit/cli": "0.5.1",
+        "@couch-kit/cli": "0.5.2",
         "@types/react": "~19.3.3",
         "babel-preset-expo": "~58.0.27",
         "typescript": "~5.9.3",
@@ -101,7 +101,7 @@
       "name": "@card-engine/shared",
       "version": "0.1.0",
       "dependencies": {
-        "@couch-kit/core": "0.11.3",
+        "@couch-kit/core": "0.12.0",
         "zod": "^4.6.7",
       },
       "devDependencies": {
@@ -279,17 +279,17 @@
 
     "@card-engine/shared": ["@card-engine/shared@workspace:packages/shared"],
 
-    "@couch-kit/cli": ["@couch-kit/cli@0.5.1", "", { "dependencies": { "@couch-kit/core": "0.11.3", "commander": "^15.0.0" }, "bin": { "couch-kit": "dist/index.js" } }, "sha512-DbKjlmCOC32Au6yZRHeugmfsKP+v0gcfEWm1cuv9n5qLRmGCec4Q5UJIiV+HtpUDG4e1kHsLHF5JjM++f51+gQ=="],
+    "@couch-kit/cli": ["@couch-kit/cli@0.5.2", "", { "dependencies": { "@couch-kit/core": "0.12.0", "commander": "^15.0.0" }, "bin": { "couch-kit": "dist/index.js" } }, "sha512-gWQeioUEWbZrpFc1BaHgpWM5hLVS/dkY89uveJJFZpzDmpYdPd+WbGoIiVAc979/Ru+JAhruJgOSMUosUVAqDQ=="],
 
-    "@couch-kit/client": ["@couch-kit/client@0.22.1", "", { "dependencies": { "@couch-kit/core": "0.11.3" }, "peerDependencies": { "react": ">=18.0.0" } }, "sha512-eQmBjzLUn+bNf9gKWQeX0felUO0bE0S/rL29A+qoMqebKqpMFEDadnxbFv0BrctLSocoMcmfKBo26Hp9OG9GsQ=="],
+    "@couch-kit/client": ["@couch-kit/client@0.23.0", "", { "dependencies": { "@couch-kit/core": "0.12.0" }, "peerDependencies": { "react": ">=18.0.0" } }, "sha512-ux8AH7EcJZZvPKUVb8eNPqlFBYAV4vS6Yf4Ye9eWu0TaF9p0iTQDWudR+qqmwq4spze5uhst31MMXjWmy3fP4A=="],
 
-    "@couch-kit/core": ["@couch-kit/core@0.11.3", "", {}, "sha512-R+FDP4gU66BC4Wc4YdwXs7fHqA7vpVZ48y1R3aexz+fdxgzz1csZoFBwL4+heaGRNQbs9O4SRLWk1wejvjOVUA=="],
+    "@couch-kit/core": ["@couch-kit/core@0.12.0", "", {}, "sha512-AsQhw7lN/4PE+SPgOaLs4OCU6eb+MY7+is7HzNv3OWrODI76rmZC0VbAzZ59OIU7iTxt9fawxbAHszPFWwU2sQ=="],
 
-    "@couch-kit/display": ["@couch-kit/display@0.7.8", "", { "dependencies": { "@couch-kit/client": "0.22.1", "@couch-kit/core": "0.11.3", "@couch-kit/runtime": "0.12.0" } }, "sha512-VaifmTrr4qe0UQ6Vuz213hvVRLaZ7CyAp1ATE5Zwd/cZYTHtOVE3zSbTHc0RVb2FqsTilDN9c6qo09R8wFRV0g=="],
+    "@couch-kit/display": ["@couch-kit/display@0.8.0", "", { "dependencies": { "@couch-kit/client": "0.23.0", "@couch-kit/core": "0.12.0", "@couch-kit/runtime": "0.13.0" } }, "sha512-vHvgfjbogSPqaVPuj3MrF0IAqAAAMO819Pke5oFl3XXJkm//dv+7dtJJEjBVHaqHPYEWs6n3PcZ+j1o+ECdptA=="],
 
-    "@couch-kit/host": ["@couch-kit/host@2.3.0", "", { "dependencies": { "@couch-kit/core": "0.11.3", "@couch-kit/runtime": "0.12.0", "react-native-nitro-http-server": "^1.9.2" }, "peerDependencies": { "expo": ">=51.0.0", "expo-file-system": ">=19.0.0", "expo-network": ">=7.0.0", "react": ">=18.2.0", "react-native": ">=0.72.0", "react-native-nitro-modules": "~0.35.0" } }, "sha512-dBDt55d3rhCltcxpUw/ZGr5wzjsn0KyADfdGo8Lqhskh9cxsfdX28bRksy95kw/dwZdMow5DK0cBGazPASBXOQ=="],
+    "@couch-kit/host": ["@couch-kit/host@2.4.0", "", { "dependencies": { "@couch-kit/core": "0.12.0", "@couch-kit/runtime": "0.13.0", "react-native-nitro-http-server": "^1.9.2" }, "peerDependencies": { "expo": ">=51.0.0", "expo-file-system": ">=19.0.0", "expo-network": ">=7.0.0", "react": ">=18.2.0", "react-native": ">=0.72.0", "react-native-nitro-modules": "~0.35.0" } }, "sha512-tx5jNeeQLrvbeuyDMkh1++UdVCP0/NyZwnsqrA7gQNfoMd7hXA3GlFRs+MKaAliWK0qlhCJk7fztV3Hbvwo/uA=="],
 
-    "@couch-kit/runtime": ["@couch-kit/runtime@0.12.0", "", { "dependencies": { "@couch-kit/core": "0.11.3" } }, "sha512-ZH1HqELbIhQvsnrHTaABTf35HyIh8qSKKrb40BUleE11uO0S1SsjnxyYgdm8pOYZ1DxGyCIt26hGAgeD2sxx0w=="],
+    "@couch-kit/runtime": ["@couch-kit/runtime@0.13.0", "", { "dependencies": { "@couch-kit/core": "0.12.0" } }, "sha512-vHyH5ZwhZceeXWvkol0qwS0z9fWkZEIAAhwOTBWmS/BWL1WIxalY4opDjKjW/v5/GBmreTNtWlFdGZvuXRh6Aw=="],
 
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
@@ -360,8 +360,6 @@
     "@expo/spawn-async": ["@expo/spawn-async@1.8.0", "", { "dependencies": { "cross-spawn": "^7.0.6" } }, "sha512-eb9xxd/LbuEGSdua4NumCu/McVB9EM+F/JxB9pWgnERw4HQ9XyTNH1KapG6oqLWR8TuRK2LQfzJlmNi94CVobw=="],
 
     "@expo/sudo-prompt": ["@expo/sudo-prompt@9.3.2", "", {}, "sha512-HHQigo3rQWKMDzYDLkubN5WQOYXJJE2eNqIQC2axC2iO3mHdwnIR7FgZVvHWtBwAdzBgAP0ECp8KqS8TiMKvgw=="],
-
-    "@expo/ws-tunnel": ["@expo/ws-tunnel@2.0.1", "", { "peerDependencies": { "ws": "^8.0.0" } }, "sha512-mljsRffbOHzmSimYQbQu9h9NR3alwCCwEEouRGFL4QRTt8dNvsNtKEPa/5jHmtDLDtsh4xXsWKwzjN9BTpeXHQ=="],
 
     "@expo/xcpretty": ["@expo/xcpretty@4.4.7", "", { "dependencies": { "@babel/code-frame": "^7.20.0", "chalk": "^4.1.0", "js-yaml": "^4.1.0" }, "bin": { "excpretty": "build/cli.js" } }, "sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg=="],
 
@@ -1307,13 +1305,13 @@
 
     "@card-engine/host/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 
+    "@expo/cli/@expo/ws-tunnel": ["@expo/ws-tunnel@2.0.1", "", { "peerDependencies": { "ws": "^8.0.0" } }, "sha512-mljsRffbOHzmSimYQbQu9h9NR3alwCCwEEouRGFL4QRTt8dNvsNtKEPa/5jHmtDLDtsh4xXsWKwzjN9BTpeXHQ=="],
+
     "@expo/cli/ws": ["ws@8.21.1", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-+0NTnW77fFN/DjQi6k/Sq/Yvk4Sgajw7urW8V+asjXnRgDs9gyGkdb7EzgfhA4goXsRIZKE28fzIXBHEzhuiWw=="],
 
     "@expo/devcert/debug": ["debug@3.2.7", "", { "dependencies": { "ms": "^2.1.1" } }, "sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ=="],
 
     "@expo/metro-config/postcss": ["postcss@8.5.31", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.2.2" } }, "sha512-YUbWYCgErwnMAVkjUnYa+KlMBzGpHwiIt/DE7f0G33AuX2LH9UcTk6KgWxd3zRU+pN3u/C+Xl3EnMLM4Hea7Sg=="],
-
-    "@expo/ws-tunnel/ws": ["ws@8.21.1", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-+0NTnW77fFN/DjQi6k/Sq/Yvk4Sgajw7urW8V+asjXnRgDs9gyGkdb7EzgfhA4goXsRIZKE28fzIXBHEzhuiWw=="],
 
     "@jest/types/@types/node": ["@types/node@26.1.1", "", { "dependencies": { "undici-types": "~8.3.0" } }, "sha512-nxAkRSVkN1Y0JC1W8ky/fTfkGsMmcrRsbx+3XoZE+rMOX71kLYTV7fLXpqud1GpbpP5TuffXFqfX7fH2GgZREw=="],
 
