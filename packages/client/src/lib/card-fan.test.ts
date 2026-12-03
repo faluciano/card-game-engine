@@ -8,6 +8,7 @@ import type {
 } from "@card-engine/shared";
 import {
   DRAG_PLAY_DISTANCE_PX,
+  DRAG_SLOP_PX,
   MIN_CARD_VISIBLE_SLICE,
   computeFanLayout,
   dragPlayProgress,
@@ -15,6 +16,7 @@ import {
   isBooksZone,
   isDragToPlayTriggered,
   isHiddenStackZone,
+  isPastDragSlop,
 } from "./card-fan.js";
 
 function card(id: string, rank = "A", suit = "spades"): Card {
@@ -28,6 +30,20 @@ function zone(name: string, cards: readonly (Card | null)[]): FilteredZoneState 
 function player(id: string, name: string): Player {
   return { id: id as PlayerId, name, role: "player", connected: true };
 }
+
+describe("isPastDragSlop", () => {
+  it("treats a press that stays within the slop as a tap", () => {
+    expect(isPastDragSlop(0, 0)).toBe(false);
+    expect(isPastDragSlop(DRAG_SLOP_PX, 0)).toBe(false);
+    expect(isPastDragSlop(-5, 6)).toBe(false);
+  });
+
+  it("treats travel beyond the slop in any direction as a drag", () => {
+    expect(isPastDragSlop(0, -(DRAG_SLOP_PX + 1))).toBe(true);
+    expect(isPastDragSlop(DRAG_SLOP_PX + 1, 0)).toBe(true);
+    expect(isPastDragSlop(6, 6)).toBe(true);
+  });
+});
 
 describe("computeFanLayout", () => {
   it("handles empty and single-card hands", () => {
