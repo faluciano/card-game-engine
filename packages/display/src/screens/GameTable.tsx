@@ -1,30 +1,44 @@
-// ─── Game Table Screen (web) ───────────────────────────────────────
-// Thin DOM renderer over `useGameTableModel` from host-core, mirroring
-// packages/host/src/screens/GameTable.tsx: zones with cards, player
-// info, phase indicator, scores, and the end-of-round / game-over
-// overlay. The host's RN `Animated` deal-in and flip become CSS
-// keyframes driven by the shared timing constants.
+// ─── Game Table Screen (3D Browser Display) ────────────────────────
+// Interactive 3D perspective tabletop over `useGameTableModel` from
+// host-core:
+//  - Procedural canvas felt lighting, active-seat spotlight & confetti
+//  - Perspective 3D casino table with wooden rail, brass inlay & 3D/2D
+//    camera toggle + subtle mouse parallax
+//  - Layout-aware seating (semicircle Blackjack, linear War duel,
+//    circular Hearts / Crazy Eights / Go Fish)
+//  - True two-sided 3D cards, volumetric decks, organic discard piles,
+//    and parabolic spatial card-flight animations between zones.
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import type { Card, HostAction, HostGameState } from "@card-engine/shared";
 import {
-  DEAL_DURATION_MS,
-  FLIP_DURATION_MS,
-  cardInkColor,
+  computeBlackjackTotal,
+  extractArenaClash,
+  filterSeatZones,
   formatZoneName,
   getCappedCardList,
+  groupCardsIntoBooks,
+  playerGridColumns,
+  seatSpotlightTarget,
   suitSymbol,
-  useFlipOnReveal,
   useGameTableModel,
   useZoneModel,
   type ActiveSuitModel,
+  type ArenaClashCard,
+  type HudBadge,
   type PlayerSectionModel,
   type ResultsOverlayModel,
   type ScoreRow,
   type StatusBarModel,
+  type TableArenaClash,
+  type TableTheme,
   type ZoneViewModel,
 } from "@card-engine/host-core";
 import { Button } from "../components/Button.js";
+import { TableFeltCanvas } from "../components/TableFeltCanvas.js";
+import { DiscardPile3D, TableCard3D, VolumetricDeck3D } from "../components/TableCard3D.js";
+import { CardFlightLayer } from "../components/CardFlightLayer.js";
 import { resultsStyles, styles } from "./GameTable.styles.js";
 
 // ─── Component ─────────────────────────────────────────────────────
@@ -37,8 +51,34 @@ export function GameTable({
   readonly dispatch: (action: HostAction) => void;
 }): React.JSX.Element {
   const model = useGameTableModel(state, dispatch);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [camera3D, setCamera3D] = useState(true);
+  const [parallax, setParallax] = useState<{ readonly rx: number; readonly ry: number }>({
+    rx: 0,
+    ry: 0,
+  });
 
-  // Guard: must be on game_table with active engine state
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!camera3D) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const nx = (e.clientX - rect.left) / rect.width - 0.5;
+      const ny = (e.clientY - rect.top) / rect.height - 0.5;
+      setParallax({ rx: -ny * 3.5, ry: nx * 4.5 });
+    },
+    [camera3D],
+  );
+
+  const handlePointerLeave = useCallback(() => {
+    setParallax({ rx: 0, ry: 0 });
+  }, []);
+
+  const clash = useMemo(() => {
+    if (model.kind !== "table") return null;
+    return extractArenaClash(model.engineState, model.playerSections);
+  }, [model]);
+
   if (model.kind !== "table") {
     return (
       <div style={styles.container}>
@@ -47,16 +87,87 @@ export function GameTable({
     );
   }
 
-  return (
-    <div style={{ ...styles.container, backgroundColor: model.tableColor }}>
-      <StatusBar model={model.statusBar} />
+  const { engineState, tableTheme, hudBadges, isBlackjack } = model;
+  const layout = engineState.ruleset.ui?.layout;
+  const spotlight = seatSpotlightTarget(
+    layout,
+    model.playerSections.length,
+    engineState.currentPlayerIndex,
+  );
+  const isCelebrating =
+    model.overlay !== null &&
+    (model.overlay.kind === "finished"
+      ? model.overlay.winnerName !== null
+      : model.overlay.players.some((p) => p.resultLabel === "WIN"));
 
-      <div style={styles.tableLayout}>
-        {model.showSharedSection && (
-          <SharedZones zones={model.sharedZones} activeSuit={model.activeSuit} />
-        )}
-        <PlayerZones sections={model.playerSections} />
-        <ScoreBoard rows={model.scoreRows} />
+  const baseTiltX = camera3D ? 15 : 0;
+  const stageTransform = camera3D
+    ? `rotateX(${(baseTiltX + parallax.rx).toFixed(2)}deg) rotateY(${parallax.ry.toFixed(2)}deg)`
+    : "rotateX(0deg) rotateY(0deg)";
+
+  const railStyle: CSSProperties = {
+    ...styles.tableSurface3D,
+    transform: stageTransform,
+    background: `linear-gradient(155deg, ${tableTheme.railOuter} 0%, ${tableTheme.railInner} 100%)`,
+    border: `1.5px solid ${tableTheme.railTrim}55`,
+  };
+
+  const feltWellStyle: CSSProperties = {
+    ...styles.tableInnerFelt,
+    background: `radial-gradient(ellipse 85% 78% at 50% 42%, ${tableTheme.surfaceCenter} 0%, ${tableTheme.surfaceMid} 62%, ${tableTheme.surfaceEdge} 100%)`,
+  };
+
+  return (
+    <div
+      ref={stageRef}
+      style={styles.container}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+    >
+      {/* Procedural felt grain + dynamic turn spotlight + celebration confetti */}
+      <TableFeltCanvas theme={tableTheme} spotlight={spotlight} celebrating={isCelebrating} />
+
+      {/* Spatial parabolic 3D card flights between zones */}
+      <CardFlightLayer engineState={engineState} containerRef={stageRef} />
+
+      <StatusBar
+        gameName={engineState.ruleset.meta.name}
+        model={model.statusBar}
+        hudBadges={hudBadges}
+        camera3D={camera3D}
+        onToggleCamera={() => setCamera3D((prev) => !prev)}
+      />
+
+      {/* True 3D Perspective Casino Table */}
+      <div style={styles.stageViewport}>
+        <div style={railStyle}>
+          <div style={feltWellStyle}>
+            <div style={styles.inlaidPinstripe} aria-hidden="true" />
+
+            {/* Top / Center Felt Arena: Shared Piles, Dealer Hand, Clash Arena & Active Suit */}
+            {(model.showSharedSection || clash !== null) && (
+              <TableArena
+                sharedZones={model.sharedZones}
+                activeSuit={model.activeSuit}
+                clash={clash}
+                theme={tableTheme}
+                isBlackjack={isBlackjack}
+              />
+            )}
+
+            {/* Player Seats arranged around the felt */}
+            <PlayerSeats
+              sections={model.playerSections}
+              clash={clash}
+              theme={tableTheme}
+              layout={layout}
+              isBlackjack={isBlackjack}
+            />
+
+            {/* Compact Score Ribbon */}
+            <ScoreRibbon rows={model.scoreRows} />
+          </div>
+        </div>
       </div>
 
       {model.overlay && <ResultsOverlay overlay={model.overlay} onBackToMenu={model.backToMenu} />}
@@ -66,102 +177,311 @@ export function GameTable({
 
 // ─── Status Bar ────────────────────────────────────────────────────
 
+function hudBadgeStyle(badge: HudBadge): CSSProperties {
+  const base: CSSProperties = {
+    display: "inline-flex",
+    alignItems: "center",
+    padding: "4px 12px",
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: 800,
+    letterSpacing: 0.4,
+    whiteSpace: "nowrap",
+  };
+  switch (badge.tone) {
+    case "gold":
+      return {
+        ...base,
+        backgroundColor: "rgba(231, 194, 106, 0.2)",
+        border: "1px solid rgba(231, 194, 106, 0.65)",
+        color: "#f5de9b",
+      };
+    case "danger":
+      return {
+        ...base,
+        backgroundColor: "rgba(220, 53, 69, 0.24)",
+        border: "1px solid rgba(255, 107, 107, 0.55)",
+        color: "#ff9b9b",
+      };
+    case "success":
+      return {
+        ...base,
+        backgroundColor: "rgba(40, 167, 69, 0.22)",
+        border: "1px solid rgba(72, 213, 121, 0.55)",
+        color: "#86f5ad",
+      };
+    case "info":
+      return {
+        ...base,
+        backgroundColor: "rgba(124, 77, 255, 0.2)",
+        border: "1px solid rgba(164, 130, 255, 0.5)",
+        color: "#dacbff",
+      };
+    default:
+      return {
+        ...base,
+        backgroundColor: "rgba(255, 255, 255, 0.08)",
+        border: "1px solid rgba(255, 255, 255, 0.16)",
+        color: "#c5cdd8",
+      };
+  }
+}
+
 const StatusBar = React.memo(function StatusBar({
+  gameName,
   model,
+  hudBadges,
+  camera3D,
+  onToggleCamera,
 }: {
+  readonly gameName: string;
   readonly model: StatusBarModel;
+  readonly hudBadges: readonly HudBadge[];
+  readonly camera3D: boolean;
+  readonly onToggleCamera: () => void;
 }): React.JSX.Element {
   return (
     <div style={styles.statusBar}>
-      <span style={styles.phaseLabel}>Phase: {model.phaseLabel}</span>
-      <span style={styles.statusLabel}>{model.statusLabel}</span>
+      <span style={styles.gameTitle}>{gameName}</span>
+      <span style={styles.phasePill}>{model.phaseLabel}</span>
       {model.currentPlayerName !== null && (
-        <span style={styles.turnIndicator}>Turn: {model.currentPlayerName}</span>
+        <span style={styles.turnIndicator}>
+          <span style={styles.turnDot} />
+          {model.currentPlayerName}
+        </span>
       )}
-      <span style={styles.turnNumber}>Round {model.turnNumber}</span>
-    </div>
-  );
-});
-
-// ─── Shared Zones ──────────────────────────────────────────────────
-
-const SharedZones = React.memo(function SharedZones({
-  zones,
-  activeSuit,
-}: {
-  readonly zones: readonly ZoneViewModel[];
-  readonly activeSuit: ActiveSuitModel | null;
-}): React.JSX.Element {
-  return (
-    <div style={styles.section}>
-      <div style={styles.sectionTitle}>TABLE</div>
-      <div style={styles.zonesRow}>
-        {zones.map((view) => (
-          <ZoneDisplay key={view.name} view={view} />
-        ))}
-        {activeSuit && <ActiveSuitIndicator model={activeSuit} />}
+      {hudBadges.length > 0 && (
+        <div style={styles.hudBadgesRow}>
+          {hudBadges.map((badge) => (
+            <span
+              key={badge.id}
+              className={badge.pulse ? "hud-badge-pulse" : undefined}
+              style={hudBadgeStyle(badge)}
+            >
+              {badge.label}
+            </span>
+          ))}
+        </div>
+      )}
+      <div style={styles.statusRight}>
+        <span style={styles.turnNumber}>Round {model.turnNumber}</span>
+        <button
+          type="button"
+          style={styles.cameraToggle}
+          onClick={onToggleCamera}
+          aria-pressed={camera3D}
+          aria-label={camera3D ? "Switch to top-down view" : "Switch to 3D table view"}
+        >
+          {camera3D ? "◈ 3D Table" : "▢ Top-Down"}
+        </button>
       </div>
     </div>
   );
 });
 
-// ─── Player Zones ──────────────────────────────────────────────────
+// ─── Table Arena (Shared Zones + Trick/Battle Clash) ───────────────
 
-const PlayerZones = React.memo(function PlayerZones({
+const TableArena = React.memo(function TableArena({
+  sharedZones,
+  activeSuit,
+  clash,
+  theme,
+  isBlackjack,
+}: {
+  readonly sharedZones: readonly ZoneViewModel[];
+  readonly activeSuit: ActiveSuitModel | null;
+  readonly clash: TableArenaClash | null;
+  readonly theme: TableTheme;
+  readonly isBlackjack: boolean;
+}): React.JSX.Element {
+  return (
+    <div style={styles.arenaSection}>
+      <div style={styles.arenaRow}>
+        {sharedZones.map((view) => (
+          <ZoneDisplay key={view.name} view={view} theme={theme} isBlackjack={isBlackjack} />
+        ))}
+        {clash !== null && <ClashArenaWell clash={clash} />}
+        {activeSuit && <ActiveSuitMedallion model={activeSuit} />}
+      </div>
+    </div>
+  );
+});
+
+const ClashArenaWell = React.memo(function ClashArenaWell({
+  clash,
+}: {
+  readonly clash: TableArenaClash;
+}): React.JSX.Element {
+  return (
+    <div style={styles.clashWell}>
+      <span style={styles.clashTitle}>{clash.title}</span>
+      <div style={styles.clashCardsRow}>
+        {clash.cards.length === 0 ? (
+          <div style={styles.emptyZone}>
+            <span style={styles.emptyZoneText}>{clash.kind === "battle" ? "Flip!" : "Lead"}</span>
+          </div>
+        ) : (
+          clash.cards.map((entry: ArenaClashCard) => (
+            <div key={entry.zoneName} data-zone-name={entry.zoneName} style={styles.clashSlot}>
+              <TableCard3D
+                card={entry.card}
+                size={clash.kind === "battle" ? "lg" : "md"}
+                highlighted={entry.isLeading}
+                isNew
+              />
+              <span
+                style={{
+                  ...styles.clashOwnerLabel,
+                  color: entry.isLeading ? "#f5de9b" : undefined,
+                  border: entry.isLeading
+                    ? "1px solid rgba(231, 194, 106, 0.7)"
+                    : "1px solid transparent",
+                }}
+              >
+                {entry.isLeading ? `★ ${entry.playerName}` : entry.playerName}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+});
+
+// ─── Player Seats ──────────────────────────────────────────────────
+
+function blackjackBadgeStyle(isBlackjack: boolean, isBust: boolean): CSSProperties {
+  const base: CSSProperties = {
+    padding: "2px 10px",
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: 800,
+    letterSpacing: 0.4,
+  };
+  if (isBlackjack) {
+    return {
+      ...base,
+      backgroundColor: "rgba(231, 194, 106, 0.24)",
+      border: "1px solid #e7c26a",
+      color: "#f5de9b",
+    };
+  }
+  if (isBust) {
+    return {
+      ...base,
+      backgroundColor: "rgba(220, 53, 69, 0.28)",
+      border: "1px solid #ff6b6b",
+      color: "#ff9b9b",
+    };
+  }
+  return {
+    ...base,
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    border: "1px solid rgba(255, 255, 255, 0.24)",
+    color: "#ffffff",
+  };
+}
+
+const PlayerSeats = React.memo(function PlayerSeats({
   sections,
+  clash,
+  theme,
+  layout,
+  isBlackjack,
 }: {
   readonly sections: readonly PlayerSectionModel[];
+  readonly clash: TableArenaClash | null;
+  readonly theme: TableTheme;
+  readonly layout: string | undefined;
+  readonly isBlackjack: boolean;
 }): React.JSX.Element | null {
   if (sections.length === 0) return null;
 
+  const columns =
+    layout === "linear" && sections.length === 2 ? 2 : playerGridColumns(sections.length);
+
   return (
-    <div style={styles.section}>
-      <div style={styles.sectionTitle}>PLAYERS</div>
-      {sections.map(({ player, zoneViews, isCurrentTurn, score, initial }) => (
-        <div
-          key={player.id}
-          style={{
-            ...styles.playerSection,
-            ...(isCurrentTurn ? styles.playerSectionActive : null),
-          }}
-        >
-          <div style={styles.playerHeader}>
-            <div style={{ ...styles.avatar, ...(isCurrentTurn ? styles.avatarActive : null) }}>
+    <div
+      style={{
+        ...styles.seatsGrid,
+        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+      }}
+    >
+      {sections.map((section) => {
+        const { player, zoneViews, isCurrentTurn, score, initial, index } = section;
+        const visibleZones = filterSeatZones(zoneViews, clash);
+
+        // Gentle semicircle arc lift for outer seats in Blackjack
+        let arcOffset = 0;
+        if (layout === "semicircle" && sections.length >= 3) {
+          const t = (index / (sections.length - 1)) * 2 - 1;
+          arcOffset = Math.round((1 - t * t) * 14);
+        }
+
+        const primaryHand = visibleZones.find((v) => v.name.startsWith("hand:"));
+        const bjTotal =
+          isBlackjack && primaryHand ? computeBlackjackTotal(primaryHand.zone.cards) : null;
+
+        return (
+          <div
+            key={player.id}
+            className={isCurrentTurn ? "seat-active-glow" : undefined}
+            style={{
+              ...styles.playerSeat,
+              ...(isCurrentTurn ? styles.playerSeatActive : null),
+              marginTop: arcOffset > 0 ? arcOffset : undefined,
+            }}
+          >
+            <div style={styles.playerHeader}>
+              <div style={{ ...styles.avatar, ...(isCurrentTurn ? styles.avatarActive : null) }}>
+                <span
+                  style={{
+                    ...styles.avatarText,
+                    ...(isCurrentTurn ? styles.avatarTextActive : null),
+                  }}
+                >
+                  {initial}
+                </span>
+              </div>
               <span
                 style={{
-                  ...styles.avatarText,
-                  ...(isCurrentTurn ? styles.avatarTextActive : null),
+                  ...styles.playerLabel,
+                  ...(isCurrentTurn ? styles.playerLabelActive : null),
                 }}
               >
-                {initial}
+                {player.name}
               </span>
+              {bjTotal && (
+                <span style={blackjackBadgeStyle(bjTotal.isBlackjack, bjTotal.isBust)}>
+                  {bjTotal.label}
+                </span>
+              )}
+              {score !== null && !bjTotal && (
+                <div style={styles.scoreChip}>
+                  <span style={styles.scoreChipText}>{score}</span>
+                </div>
+              )}
+              {isCurrentTurn && (
+                <div style={styles.turnBadge}>
+                  <span style={styles.turnBadgeText}>TURN</span>
+                </div>
+              )}
             </div>
-            <span
-              style={{
-                ...styles.playerLabel,
-                ...(isCurrentTurn ? styles.playerLabelActive : null),
-              }}
-            >
-              {player.name}
-            </span>
-            {score !== null && (
-              <div style={styles.scoreChip}>
-                <span style={styles.scoreChipText}>{score}</span>
-              </div>
-            )}
-            {isCurrentTurn && (
-              <div style={styles.turnBadge}>
-                <span style={styles.turnBadgeText}>TURN</span>
-              </div>
-            )}
+
+            <div style={styles.seatZonesRow}>
+              {visibleZones.map((view) => (
+                <ZoneDisplay
+                  key={view.name}
+                  view={view}
+                  theme={theme}
+                  isBlackjack={false}
+                  compact
+                />
+              ))}
+            </div>
           </div>
-          <div style={styles.zonesRow}>
-            {zoneViews.map((view) => (
-              <ZoneDisplay key={view.name} view={view} />
-            ))}
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 });
@@ -170,8 +490,14 @@ const PlayerZones = React.memo(function PlayerZones({
 
 const ZoneDisplay = React.memo(function ZoneDisplay({
   view,
+  theme,
+  isBlackjack,
+  compact = false,
 }: {
   readonly view: ZoneViewModel;
+  readonly theme: TableTheme;
+  readonly isBlackjack: boolean;
+  readonly compact?: boolean;
 }): React.JSX.Element {
   const { cards, mode, newCardStartIndex, toggleExpanded } = useZoneModel(
     view.name,
@@ -179,116 +505,110 @@ const ZoneDisplay = React.memo(function ZoneDisplay({
     view.revealed,
   );
 
-  // Only the top_only <-> fanned pair is toggled by a click; the other
-  // modes are fixed, so they expose no expanded state at all.
+  // Compact Go Fish books into clean rank-book chips on the tabletop
+  if (/^books:\d+$/.test(view.name)) {
+    const books = groupCardsIntoBooks(cards);
+    return (
+      <div
+        data-zone-name={view.name}
+        style={{
+          ...styles.zone,
+          cursor: "default",
+          backgroundColor: theme.zoneBg,
+          border: `1px solid ${theme.zoneBorder}`,
+        }}
+      >
+        <div style={styles.zoneName}>Books ({books.length})</div>
+        {books.length === 0 ? (
+          <span style={styles.emptyZoneText}>None yet</span>
+        ) : (
+          <div style={styles.booksRow}>
+            {books.map((book) => (
+              <span key={book.rank} style={styles.bookPill}>
+                <span>{book.rank}</span>
+                <span style={{ opacity: 0.78, fontSize: 10 }}>
+                  {book.cards.map((c) => suitSymbol(c.suit)).join("")}
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const expanded = mode === "top_only" ? false : mode === "fanned" ? true : undefined;
   const zoneLabel = `${formatZoneName(view.name)} zone, ${cards.length} ${
     cards.length === 1 ? "card" : "cards"
   }`;
+  const dealerTotal =
+    isBlackjack && view.name === "dealer_hand" ? computeBlackjackTotal(cards) : null;
+  const cardSize = compact ? "sm" : "md";
 
   return (
     <button
       type="button"
+      data-zone-name={view.name}
       onClick={toggleExpanded}
       aria-label={zoneLabel}
       aria-expanded={expanded}
       style={{
-        // Button reset; border, padding and cursor come from styles.zone.
         background: "none",
         margin: 0,
         font: "inherit",
         color: "inherit",
         textAlign: "inherit",
         ...styles.zone,
+        backgroundColor: theme.zoneBg,
+        border: `1px solid ${theme.zoneBorder}`,
       }}
     >
-      <div style={styles.zoneName}>{formatZoneName(view.name)}</div>
+      <div style={styles.zoneHeaderRow}>
+        <span style={styles.zoneName}>{formatZoneName(view.name)}</span>
+        {dealerTotal && (
+          <span style={blackjackBadgeStyle(dealerTotal.isBlackjack, dealerTotal.isBust)}>
+            {dealerTotal.label}
+          </span>
+        )}
+      </div>
       <div style={styles.cardRow}>
         {mode === "empty" ? (
           <div style={styles.emptyZone}>
             <span style={styles.emptyZoneText}>Empty</span>
           </div>
         ) : mode === "discard" ? (
-          <DiscardPile topCard={cards[0]!} count={cards.length} />
+          <DiscardPile3D cards={cards} size={cardSize} />
         ) : mode === "stack" ? (
-          <StackedDeck count={cards.length} />
+          <VolumetricDeck3D count={cards.length} size={cardSize} />
         ) : mode === "top_only" ? (
           <>
-            <FlippableCardView card={cards[0]!} />
+            <TableCard3D card={cards[0]!} size={cardSize} />
             <div style={styles.moreIndicator}>
-              <span style={styles.moreIndicatorText}>+{cards.length - 1} more</span>
+              <span style={styles.moreIndicatorText}>+{cards.length - 1}</span>
             </div>
           </>
         ) : (
-          <CappedCardList cards={cards} newCardStartIndex={newCardStartIndex} />
+          <CappedCardList
+            cards={cards}
+            newCardStartIndex={newCardStartIndex}
+            size={cardSize}
+            fanned={compact && cards.length > 4}
+          />
         )}
       </div>
     </button>
   );
 });
 
-// ─── Stacked Deck (collapsed face-down pile) ──────────────────────
+// ─── Active Suit Medallion ─────────────────────────────────────────
 
-const StackedDeck = React.memo(function StackedDeck({
-  count,
-}: {
-  readonly count: number;
-}): React.JSX.Element {
-  return (
-    <div style={styles.stackedDeck}>
-      {/* Bottom shadow card */}
-      <div style={{ ...styles.card, ...styles.cardBack, ...styles.stackShadow2 }} />
-      {/* Middle shadow card */}
-      <div style={{ ...styles.card, ...styles.cardBack, ...styles.stackShadow1 }} />
-      {/* Top card */}
-      <div style={{ ...styles.card, ...styles.cardBack, ...styles.stackTop }}>
-        <div style={styles.cardBackFrame} />
-      </div>
-      {/* Count badge: how many cards the backs stand for */}
-      <div style={styles.stackBadge}>
-        <span style={styles.stackBadgeText}>{count}</span>
-      </div>
-    </div>
-  );
-});
-
-// ─── Discard Pile (collapsed face-up pile with count badge) ───────
-
-const DiscardPile = React.memo(function DiscardPile({
-  topCard,
-  count,
-}: {
-  readonly topCard: Card;
-  readonly count: number;
-}): React.JSX.Element {
-  return (
-    <div style={styles.stackedDeck}>
-      {count >= 3 && (
-        <div style={{ ...styles.card, ...styles.cardFace, ...styles.stackShadow2, opacity: 0.4 }} />
-      )}
-      {count >= 2 && (
-        <div style={{ ...styles.card, ...styles.cardFace, ...styles.stackShadow1, opacity: 0.7 }} />
-      )}
-      {/* Top card — face-up */}
-      <div style={styles.stackTop}>
-        <FlippableCardView card={topCard} />
-      </div>
-      <div style={styles.stackBadge}>
-        <span style={styles.stackBadgeText}>{count}</span>
-      </div>
-    </div>
-  );
-});
-
-// ─── Active Suit Indicator ─────────────────────────────────────────
-
-const ActiveSuitIndicator = React.memo(function ActiveSuitIndicator({
+const ActiveSuitMedallion = React.memo(function ActiveSuitMedallion({
   model,
 }: {
   readonly model: ActiveSuitModel;
 }): React.JSX.Element {
   return (
-    <div style={styles.activeSuitContainer}>
+    <div role="img" style={styles.activeSuitMedallion} aria-label={`Active suit: ${model.name}`}>
       <div style={styles.activeSuitLabel}>ACTIVE SUIT</div>
       <div style={{ ...styles.activeSuitSymbol, color: model.color }}>{model.symbol}</div>
       <div style={{ ...styles.activeSuitName, color: model.color }}>{model.name}</div>
@@ -296,119 +616,43 @@ const ActiveSuitIndicator = React.memo(function ActiveSuitIndicator({
   );
 });
 
-// ─── Capped Card List (with "+N more" overflow) ───────────────────
+// ─── Capped Card List ──────────────────────────────────────────────
 
 function CappedCardList({
   cards,
   newCardStartIndex,
+  size,
+  fanned,
 }: {
   readonly cards: readonly Card[];
   readonly newCardStartIndex: number;
+  readonly size: "sm" | "md";
+  readonly fanned: boolean;
 }): React.JSX.Element {
   const { hiddenCount, cards: visible } = getCappedCardList(cards, newCardStartIndex);
+  const overlapPx = fanned ? (size === "sm" ? -24 : -28) : 0;
 
   return (
     <>
       {hiddenCount > 0 && (
         <div style={styles.moreIndicator}>
-          <span style={styles.moreIndicatorText}>+{hiddenCount} more</span>
+          <span style={styles.moreIndicatorText}>+{hiddenCount}</span>
         </div>
       )}
-      {visible.map(({ card, isNew, dealDelay }) =>
-        isNew ? (
-          <AnimatedCardView key={card.id} card={card} delay={dealDelay} />
-        ) : (
-          <FlippableCardView key={card.id} card={card} />
-        ),
-      )}
+      <div style={fanned ? styles.fannedCardRow : styles.cardRow}>
+        {visible.map(({ card, isNew, dealDelay }, i) => (
+          <div key={card.id} style={fanned && i > 0 ? { marginLeft: overlapPx } : undefined}>
+            <TableCard3D card={card} size={size} isNew={isNew} dealDelay={dealDelay} />
+          </div>
+        ))}
+      </div>
     </>
   );
 }
 
-// ─── Card View ─────────────────────────────────────────────────────
+// ─── Score Ribbon ──────────────────────────────────────────────────
 
-const CardView = React.memo(function CardView({
-  card,
-}: {
-  readonly card: Card;
-}): React.JSX.Element {
-  if (!card.faceUp) {
-    return (
-      <div style={{ ...styles.card, ...styles.cardBack }}>
-        <div style={styles.cardBackFrame} />
-      </div>
-    );
-  }
-
-  const symbol = suitSymbol(card.suit);
-  const inkColor = cardInkColor(card);
-
-  return (
-    <div style={{ ...styles.card, ...styles.cardFace }}>
-      <div style={styles.cardCorner}>
-        <div style={{ ...styles.cardRank, color: inkColor }}>{card.rank}</div>
-        <div style={{ ...styles.cardSuit, color: inkColor }}>{symbol}</div>
-      </div>
-      <div style={{ ...styles.cardPip, color: inkColor }}>{symbol}</div>
-    </div>
-  );
-});
-
-// ─── Animated Card View ────────────────────────────────────────────
-
-/**
- * Wraps a CardView with a slide-in + fade-in on mount (CSS `deal-in`),
- * matching the host's Animated dealing effect.
- */
-const AnimatedCardView = React.memo(function AnimatedCardView({
-  card,
-  delay,
-}: {
-  readonly card: Card;
-  readonly delay: number;
-}): React.JSX.Element {
-  return (
-    <div
-      className="deal-in"
-      style={{ animationDelay: `${delay}ms`, animationDuration: `${DEAL_DURATION_MS}ms` }}
-    >
-      <CardView card={card} />
-    </div>
-  );
-});
-
-// ─── Flippable Card View ───────────────────────────────────────────
-
-/**
- * Runs a half-turn flip when `faceUp` goes false → true, the web
- * equivalent of the host's rotateY interpolation.
- */
-const FlippableCardView = React.memo(function FlippableCardView({
-  card,
-}: {
-  readonly card: Card;
-}): React.JSX.Element {
-  const [flipping, setFlipping] = useState(false);
-
-  useFlipOnReveal(card.faceUp, () => {
-    setFlipping(true);
-    const timer = setTimeout(() => setFlipping(false), FLIP_DURATION_MS);
-    return () => clearTimeout(timer);
-  });
-
-  return (
-    <div
-      className={flipping ? "card-flip" : undefined}
-      style={flipping ? { animationDuration: `${FLIP_DURATION_MS}ms` } : undefined}
-    >
-      <CardView card={card} />
-    </div>
-  );
-});
-
-// ─── Score Board ───────────────────────────────────────────────────
-
-const ScoreBoard = React.memo(function ScoreBoard({
+const ScoreRibbon = React.memo(function ScoreRibbon({
   rows,
 }: {
   readonly rows: readonly ScoreRow[];
@@ -416,17 +660,14 @@ const ScoreBoard = React.memo(function ScoreBoard({
   if (rows.length === 0) return null;
 
   return (
-    <div style={styles.section}>
-      <div style={styles.sectionTitle}>SCORES</div>
-      <div style={styles.scoreBoard}>
-        {rows.map(({ key, label, score }) => (
-          <div key={key} style={styles.scoreRow}>
-            <span style={styles.scoreName}>{label}</span>
-            <span style={styles.scoreValue}>{score}</span>
-          </div>
-        ))}
-      </div>
-    </div>
+    <section style={styles.scoreRibbon} aria-label="Scores">
+      {rows.map(({ key, label, score }) => (
+        <div key={key} style={styles.scoreRibbonItem}>
+          <span style={styles.scoreName}>{label}</span>
+          <span style={styles.scoreValue}>{score}</span>
+        </div>
+      ))}
+    </section>
   );
 });
 
@@ -442,8 +683,6 @@ const ResultsOverlay = React.memo(function ResultsOverlay({
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  // Move focus into the dialog when it opens so screen readers announce
-  // it and keyboard users start inside it rather than on the table.
   useEffect(() => {
     dialogRef.current?.focus();
   }, []);
@@ -458,6 +697,7 @@ const ResultsOverlay = React.memo(function ResultsOverlay({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        className="overlay-pop"
         style={styles.overlayCard}
       >
         <div id={titleId} style={styles.overlayTitle}>
@@ -486,7 +726,6 @@ const ResultsOverlay = React.memo(function ResultsOverlay({
   );
 });
 
-/** Round-end body: per-player results, NPC scores and the waiting hint. */
 function RoundEndResults({
   overlay,
 }: {
@@ -516,7 +755,6 @@ function RoundEndResults({
         </>
       )}
 
-      {/* Info text — phones trigger the new round, not the display */}
       <div style={resultsStyles.waitingText}>Waiting for players to start new round...</div>
     </>
   );

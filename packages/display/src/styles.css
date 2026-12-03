@@ -1,6 +1,6 @@
 /* ─── Global display styles ───────────────────────────────────────
-   Card animations that the Android TV host does with RN `Animated`.
-   Keeping them in CSS lets the browser run them off the main thread. */
+   Hardware-accelerated 3D tabletop transitions, true two-sided card
+   flips, parabolic card flight arcs, and turn spotlight pulse. */
 
 html,
 body,
@@ -10,7 +10,9 @@ body,
 
 body {
   margin: 0;
-  background-color: #121212;
+  background-color: #08120d;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  overflow: hidden;
 }
 
 button {
@@ -18,57 +20,147 @@ button {
 }
 
 /* ─── Focus visibility (a11y) ─────────────────────────────────────── */
-/* Ported from packages/client/src/styles.css. Inline styles drop the
-   default outline for aesthetics; restore a clear keyboard focus ring via
-   box-shadow so focus is never invisible. #7c4dff is colors.accent from
-   @card-engine/host-core (the display has no CSS custom properties).
-   Containers focused programmatically (tabindex="-1", e.g. dialogs) are
-   excluded so opening a dialog doesn't outline the whole panel. */
 
 button:focus-visible,
 input:focus-visible,
 [role="button"]:focus-visible,
 [tabindex]:not([tabindex="-1"]):focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px #7c4dff;
+  box-shadow: 0 0 0 3px #e7c26a;
 }
 
-/* Freshly dealt card: slide down + fade in (RN: Animated.parallel). */
+/* ─── True 3D Two-Sided Playing Cards ────────────────────────────── */
+
+.table-card-stage {
+  perspective: 1000px;
+}
+
+.table-card-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.table-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.table-card-back {
+  transform: rotateY(180deg);
+}
+
+/* Freshly dealt card: 3D swoop + gentle settle */
 @keyframes deal-in {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(-20px);
+    transform: translate3d(0, -34px, 40px) scale(0.84) rotateX(18deg);
   }
-  to {
+  70% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 3px, 0) scale(1.03) rotateX(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotateX(0deg);
   }
 }
 
 .deal-in {
-  animation: deal-in 250ms ease-out both;
+  animation: deal-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Card turning face-up: half-turn on Y, mirroring the host's rotateY flip. */
-@keyframes card-flip {
-  from {
-    transform: perspective(800px) rotateY(0deg);
+/* Parabolic spatial card flight across the tabletop */
+@keyframes card-flight-arc {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(0.9) rotate(-8deg);
+  }
+  48% {
+    opacity: 1;
+    transform: translate3d(calc(var(--flight-dx) * 0.5), calc(var(--flight-dy) * 0.5 - 42px), 60px)
+      scale(1.14) rotate(5deg);
+    filter: drop-shadow(0 26px 24px rgba(0, 0, 0, 0.55));
+  }
+  92% {
+    opacity: 0.95;
+    transform: translate3d(var(--flight-dx), var(--flight-dy), 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--flight-dx), var(--flight-dy), 0) scale(0.96) rotate(0deg);
+  }
+}
+
+.card-flight-arc {
+  animation: card-flight-arc 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes turn-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(231, 194, 106, 0.72),
+      0 0 28px rgba(231, 194, 106, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
   50% {
-    transform: perspective(800px) rotateY(90deg);
-  }
-  to {
-    transform: perspective(800px) rotateY(0deg);
+    box-shadow:
+      0 0 0 2px rgba(245, 222, 155, 0.95),
+      0 0 42px rgba(231, 194, 106, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 }
 
-.card-flip {
-  animation: card-flip 400ms ease-in-out;
+.seat-active-glow {
+  animation: turn-glow 2.2s ease-in-out infinite;
+}
+
+@keyframes badge-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.04);
+  }
+}
+
+.hud-badge-pulse {
+  animation: badge-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes overlay-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.overlay-pop {
+  animation: overlay-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .deal-in,
-  .card-flip {
+  .card-flight-arc,
+  .seat-active-glow,
+  .hud-badge-pulse,
+  .overlay-pop {
     animation: none;
+  }
+  .table-card-flipper {
+    transition: none;
   }
 }
