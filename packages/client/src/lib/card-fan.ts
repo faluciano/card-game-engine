@@ -85,12 +85,23 @@ export function computeFanLayout(
 
 // ─── Drag / Flick-to-Play Gesture Thresholds ───────────────────────
 
+/**
+ * Pointer travel (px) before a press on a card counts as a drag rather than a
+ * tap. Below it the press stays a tap: no pointer capture, so the browser still
+ * delivers the click to the card itself.
+ */
+export const DRAG_SLOP_PX = 8;
 /** Upward drag distance (px) that commits a card play on release. */
 export const DRAG_PLAY_DISTANCE_PX = 68;
 /** Minimum upward travel (px) required even for a fast flick. */
 export const FLICK_MIN_DISTANCE_PX = 34;
 /** Upward velocity threshold (px/ms, negative is upward) for a quick flick. */
 export const FLICK_VELOCITY_PX_PER_MS = -0.45;
+
+/** True once a press has travelled far enough from where it started to be a drag. */
+export function isPastDragSlop(deltaX: number, deltaY: number): boolean {
+  return Math.hypot(deltaX, deltaY) > DRAG_SLOP_PX;
+}
 
 /** True when a drag/flick gesture crossed the play commitment threshold. */
 export function isDragToPlayTriggered(deltaY: number, velocityY: number): boolean {

@@ -17,6 +17,7 @@ import {
   computeFanLayout,
   dragPlayProgress,
   isDragToPlayTriggered,
+  isPastDragSlop,
 } from "../lib/card-fan.js";
 import { CardMini } from "./CardMini.js";
 
@@ -94,6 +95,13 @@ export function CardFan3D({
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(340);
   const [drag, setDrag] = useState<DragState | null>(null);
+  // Where the current press started, read synchronously by handlePointerMove
+  // to decide when to take pointer capture (state updates are async).
+  const pressRef = useRef<{
+    readonly pointerId: number;
+    readonly startX: number;
+    readonly startY: number;
+  } | null>(null);
   const [launchingId, setLaunchingId] = useState<CardInstanceId | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const seenIdsRef = useRef<Set<string>>(new Set());
@@ -168,7 +176,11 @@ export function CardFan3D({
     (card: Card | null, e: React.PointerEvent<HTMLDivElement>) => {
       if (!card || !canDragPlayCard(card)) return;
       if (e.button !== 0 && e.pointerType === "mouse") return;
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      // No pointer capture yet: while a pointer is captured, the browser sends
+      // the following click to the capturing wrapper instead of the card, so a
+      // mouse tap on a playable card would never select it. Capture starts in
+      // handlePointerMove once the press becomes a drag.
+      pressRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
       setDrag({
         cardId: card.id,
         pointerId: e.pointerId,
@@ -186,28 +198,40 @@ export function CardFan3D({
   );
 
   const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.currentTarget;
+    const { pointerId, clientX, clientY } = e;
     setDrag((prev) => {
-      if (!prev || prev.pointerId !== e.pointerId) return prev;
+      if (!prev || prev.pointerId !== pointerId) return prev;
       const now = performance.now();
       const dt = Math.max(now - prev.lastTime, 1);
-      const velocityY = (e.clientY - prev.lastY) / dt;
-      const dx = e.clientX - prev.startX;
-      const dy = e.clientY - prev.startY;
-      const moved = prev.moved || Math.hypot(dx, dy) > 8;
+      const velocityY = (clientY - prev.lastY) / dt;
+      const dx = clientX - prev.startX;
+      const dy = clientY - prev.startY;
+      const moved = prev.moved || isPastDragSlop(dx, dy);
       return {
         ...prev,
         dx,
         dy,
-        lastY: e.clientY,
+        lastY: clientY,
         lastTime: now,
         velocityY,
         moved,
       };
     });
+    // Keep receiving moves once the press is a drag, even off the card.
+    const press = pressRef.current;
+    if (
+      press?.pointerId === pointerId &&
+      isPastDragSlop(clientX - press.startX, clientY - press.startY) &&
+      !target.hasPointerCapture?.(pointerId)
+    ) {
+      target.setPointerCapture?.(pointerId);
+    }
   }, []);
 
   const handlePointerEnd = useCallback(
     (card: Card | null, e: React.PointerEvent<HTMLDivElement>) => {
+      if (pressRef.current?.pointerId === e.pointerId) pressRef.current = null;
       setDrag((prev) => {
         if (!prev || prev.pointerId !== e.pointerId) return prev;
         if (card && prev.moved && isDragToPlayTriggered(prev.dy, prev.velocityY)) {
