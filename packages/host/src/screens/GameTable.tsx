@@ -557,7 +557,7 @@ const ZoneDisplay = React.memo(function ZoneDisplay({
             {books.map((book) => (
               <View key={book.rank} style={styles.bookPill}>
                 <Text style={styles.bookPillText}>
-                  {book.rank} {book.cards.map((c) => suitSymbol(c.suit)).join("")}
+                  {book.rank} {book.cards.map((c) => textSuitSymbol(c.suit)).join("")}
                 </Text>
               </View>
             ))}
@@ -671,6 +671,21 @@ const DiscardPile = React.memo(function DiscardPile({
   );
 });
 
+// ─── Suit Glyphs ───────────────────────────────────────────────────
+
+// Android draws ♠ ♣ ♥ ♦ with the color emoji font, which ignores the Text
+// color: a black ♣ on the dark suit medallion all but disappears. U+FE0E
+// (variation selector 15) asks for the monochrome text glyph instead.
+const TEXT_PRESENTATION = "\uFE0E";
+
+function withTextPresentation(symbol: string): string {
+  return symbol ? `${symbol}${TEXT_PRESENTATION}` : symbol;
+}
+
+function textSuitSymbol(suit: string): string {
+  return withTextPresentation(suitSymbol(suit));
+}
+
 // ─── Active Suit Medallion ─────────────────────────────────────────
 
 const ActiveSuitIndicator = React.memo(function ActiveSuitIndicator({
@@ -681,7 +696,9 @@ const ActiveSuitIndicator = React.memo(function ActiveSuitIndicator({
   return (
     <View style={styles.activeSuitContainer}>
       <Text style={styles.activeSuitLabel}>SUIT</Text>
-      <Text style={[styles.activeSuitSymbol, { color: model.color }]}>{model.symbol}</Text>
+      <Text style={[styles.activeSuitSymbol, { color: model.color }]}>
+        {withTextPresentation(model.symbol)}
+      </Text>
       <Text style={[styles.activeSuitName, { color: model.color }]}>{model.name}</Text>
     </View>
   );
@@ -748,7 +765,7 @@ const CardFrontFace = React.memo(function CardFrontFace({
   readonly card: Card;
   readonly highlighted?: boolean;
 }): React.JSX.Element {
-  const symbol = suitSymbol(card.suit);
+  const symbol = textSuitSymbol(card.suit);
   const ink = { color: cardInkColor(card) };
   const emblem = courtEmblem(card.rank);
   const court = isCourtRank(card.rank);
