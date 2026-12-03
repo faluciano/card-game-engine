@@ -1,13 +1,12 @@
 // ─── Suit Picker ───────────────────────────────────────────────────
-// Visual suit selector with large tappable icons.
-// Shown during the choose_suit phase in Crazy Eights and similar games.
-// Falls back to regular ActionBar buttons for non-suit actions.
+// Tactile high-contrast suit medallions shown during Crazy Eights'
+// choose_suit phase. Uses luminous ruby for red suits and bright silver-ivory
+// for dark suits so all four suits read clearly on dark tabletop surfaces.
 
 import type React from "react";
 import { useCallback } from "react";
 import type { CSSProperties } from "react";
-import type { HostAction, PlayerId } from "@card-engine/shared";
-import type { ValidAction } from "@card-engine/shared";
+import type { HostAction, PlayerId, ValidAction } from "@card-engine/shared";
 import { formatSuitName, isRedSuit, suitSymbol } from "@card-engine/host-core/catalog";
 
 interface SuitPickerProps {
@@ -24,7 +23,6 @@ interface SuitDisplay {
   readonly red: boolean;
 }
 
-/** Grid order: top-left, top-right, bottom-left, bottom-right. */
 const SUITS: readonly string[] = ["hearts", "diamonds", "clubs", "spades"];
 
 const SUIT_ACTIONS: Readonly<Record<string, SuitDisplay>> = Object.fromEntries(
@@ -36,12 +34,27 @@ const SUIT_ACTIONS: Readonly<Record<string, SuitDisplay>> = Object.fromEntries(
 
 const SUIT_ORDER: readonly string[] = SUITS.map((suit) => `choose_${suit}`);
 
-const gridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "1fr 1fr",
-  gap: 12,
-  justifyItems: "center",
-  padding: "8px 0",
+const wrapperStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 8,
+  animation: "springPop 0.25s ease-out",
+};
+
+const promptStyle: CSSProperties = {
+  fontSize: 12,
+  fontWeight: 700,
+  letterSpacing: 1,
+  textTransform: "uppercase",
+  color: "var(--color-gold)",
+};
+
+const rowStyle: CSSProperties = {
+  display: "flex",
+  gap: 14,
+  justifyContent: "center",
+  padding: "4px 0",
 };
 
 const buttonBase: CSSProperties = {
@@ -49,45 +62,49 @@ const buttonBase: CSSProperties = {
   height: 64,
   borderRadius: "50%",
   cursor: "pointer",
-  transition: "transform 0.1s ease-out",
+  transition: "transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease-out",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
   fontSize: 32,
   lineHeight: 1,
   padding: 0,
-  background: "none",
 };
 
 const redButtonStyle: CSSProperties = {
   ...buttonBase,
-  backgroundColor: "rgba(231, 76, 60, 0.15)",
-  border: "2px solid var(--color-card-red)",
-  color: "var(--color-card-red)",
+  background:
+    "radial-gradient(circle at 35% 30%, rgba(255, 107, 107, 0.28), rgba(214, 48, 49, 0.14))",
+  border: "2px solid var(--color-card-red-bright)",
+  color: "var(--color-card-red-bright)",
+  boxShadow: "0 4px 14px rgba(214, 48, 49, 0.28)",
 };
 
-const blackButtonStyle: CSSProperties = {
+const darkSuitButtonStyle: CSSProperties = {
   ...buttonBase,
-  backgroundColor: "rgba(234, 234, 234, 0.1)",
-  border: "2px solid var(--color-card-black)",
-  color: "var(--color-card-black)",
+  background:
+    "radial-gradient(circle at 35% 30%, rgba(238, 242, 248, 0.22), rgba(28, 35, 48, 0.72))",
+  border: "2px solid rgba(238, 242, 248, 0.78)",
+  color: "var(--color-suit-dark-on-dark)",
+  boxShadow: "0 4px 14px rgba(0, 0, 0, 0.42)",
 };
 
 const cellStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
-  gap: 4,
+  gap: 5,
 };
 
 const labelStyle: CSSProperties = {
   fontSize: 11,
-  color: "var(--color-text-muted)",
+  fontWeight: 600,
+  color: "var(--color-text)",
   lineHeight: 1,
 };
 
 function handlePointerDown(e: React.PointerEvent<HTMLButtonElement>): void {
-  e.currentTarget.style.transform = "scale(0.95)";
+  e.currentTarget.style.transform = "scale(0.92)";
 }
 
 function handlePointerUp(e: React.PointerEvent<HTMLButtonElement>): void {
@@ -102,6 +119,7 @@ export function SuitPicker({
 }: SuitPickerProps): React.JSX.Element {
   const handleChoose = useCallback(
     (actionName: string) => {
+      navigator.vibrate?.(16);
       sendAction({
         type: "GAME_ACTION",
         action: { kind: "declare", playerId, declaration: actionName },
@@ -110,37 +128,39 @@ export function SuitPicker({
     [sendAction, playerId],
   );
 
-  // Build a lookup for enabled state from validActions
   const actionMap = new Map(validActions.map((a) => [a.actionName, a]));
 
   return (
-    <div style={gridStyle}>
-      {SUIT_ORDER.map((actionName) => {
-        const suit = SUIT_ACTIONS[actionName];
-        if (!suit) return null;
+    <div style={wrapperStyle}>
+      <span style={promptStyle}>Choose the Active Suit</span>
+      <div style={rowStyle}>
+        {SUIT_ORDER.map((actionName) => {
+          const suit = SUIT_ACTIONS[actionName];
+          if (!suit) return null;
 
-        const action = actionMap.get(actionName);
-        const isDisabled = locked || !action?.enabled;
-        const style = suit.red ? redButtonStyle : blackButtonStyle;
+          const action = actionMap.get(actionName);
+          const isDisabled = locked || !action?.enabled;
+          const style = suit.red ? redButtonStyle : darkSuitButtonStyle;
 
-        return (
-          <div key={actionName} style={cellStyle}>
-            <button
-              type="button"
-              style={isDisabled ? { ...style, opacity: 0.4, cursor: "not-allowed" } : style}
-              disabled={isDisabled}
-              onClick={() => handleChoose(actionName)}
-              onPointerDown={isDisabled ? undefined : handlePointerDown}
-              onPointerUp={isDisabled ? undefined : handlePointerUp}
-              onPointerLeave={isDisabled ? undefined : handlePointerUp}
-              aria-label={suit.label}
-            >
-              {suit.symbol}
-            </button>
-            <span style={labelStyle}>{suit.label}</span>
-          </div>
-        );
-      })}
+          return (
+            <div key={actionName} style={cellStyle}>
+              <button
+                type="button"
+                style={isDisabled ? { ...style, opacity: 0.38, cursor: "not-allowed" } : style}
+                disabled={isDisabled}
+                onClick={() => handleChoose(actionName)}
+                onPointerDown={isDisabled ? undefined : handlePointerDown}
+                onPointerUp={isDisabled ? undefined : handlePointerUp}
+                onPointerLeave={isDisabled ? undefined : handlePointerUp}
+                aria-label={suit.label}
+              >
+                {suit.symbol}
+              </button>
+              <span style={labelStyle}>{suit.label}</span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

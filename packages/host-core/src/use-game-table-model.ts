@@ -34,6 +34,8 @@ import {
   type ZoneDisplayMode,
   type ZoneEntry,
 } from "./game-table-model";
+import { resolveTableTheme, type TableTheme } from "./table-theme";
+import { getGameHudBadges, isBlackjackTable, type HudBadge } from "./tabletop-hud";
 import { useGameOrchestrator } from "./use-game-orchestrator";
 
 // ─── Screen Model ──────────────────────────────────────────────────
@@ -55,7 +57,10 @@ export type GameTableModel =
       readonly kind: "table";
       readonly engineState: CardGameState;
       readonly tableColor: string;
+      readonly tableTheme: TableTheme;
       readonly statusBar: StatusBarModel;
+      readonly hudBadges: readonly HudBadge[];
+      readonly isBlackjack: boolean;
       readonly sharedZones: readonly ZoneViewModel[];
       readonly activeSuit: ActiveSuitModel | null;
       /** True when the TABLE section has anything to show. */
@@ -102,12 +107,25 @@ export function useGameTableModel(
     const sharedZones = toZoneViews(engineState, getSharedZones(engineState));
     const activeSuitName = engineState.stringVariables?.active_suit ?? "";
     const activeSuit = activeSuitName !== "" ? getActiveSuitModel(activeSuitName) : null;
+    const zoneNames = Object.keys(engineState.zones);
+    const zoneCounts: Record<string, number> = {};
+    for (const [name, zone] of Object.entries(engineState.zones)) {
+      zoneCounts[name] = zone.cards.length;
+    }
 
     return {
       kind: "table",
       engineState,
       tableColor: resolveTableColor(engineState.ruleset.ui),
+      tableTheme: resolveTableTheme(engineState.ruleset.ui),
       statusBar: getStatusBarModel(engineState),
+      hudBadges: getGameHudBadges({
+        variables: engineState.variables ?? {},
+        stringVariables: engineState.stringVariables ?? {},
+        zoneCounts,
+        players: engineState.players,
+      }),
+      isBlackjack: isBlackjackTable(zoneNames),
       sharedZones,
       activeSuit,
       showSharedSection: sharedZones.length > 0 || activeSuit !== null,

@@ -1,8 +1,7 @@
 // ─── Playing Screen ────────────────────────────────────────────────
-// Main gameplay screen composing GameInfo, HandViewer, and ActionBar.
-// State and derivations live in `usePlayingScreenModel`; shared piles
-// (discard, deck) render compactly via CompactZones, with the full
-// discard pile available in DiscardPileModal.
+// Main tactile gameplay screen composing GameInfo, OpponentInfo,
+// CompactZones (3D stacked piles), HandViewer (3D arched fan + drag to
+// play), and ActionBar over a tabletop felt surface matching the table.
 
 import type React from "react";
 import { useState } from "react";
@@ -26,13 +25,15 @@ interface PlayingScreenProps {
   readonly playableCardIds: ReadonlySet<string>;
 }
 
-const containerStyle: CSSProperties = {
+const baseContainerStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   height: "100%",
-  padding: 16,
-  gap: 12,
+  padding: "12px 14px 14px",
+  gap: 8,
   animation: "fadeIn 0.3s ease-out",
+  position: "relative",
+  overflow: "hidden",
 };
 
 export function PlayingScreen({
@@ -44,8 +45,18 @@ export function PlayingScreen({
   const model = usePlayingScreenModel({ playerView, validActions, sendActionWithResult });
   const [discardModalOpen, setDiscardModalOpen] = useState(false);
 
+  const { tableTheme } = model;
+  const feltStyle: CSSProperties = {
+    ...baseContainerStyle,
+    background: `radial-gradient(ellipse 110% 75% at 50% 32%, ${tableTheme.surfaceCenter} 0%, ${tableTheme.surfaceMid} 56%, ${tableTheme.surfaceEdge} 100%)`,
+    boxShadow: playerView.isMyTurn
+      ? `inset 0 0 42px ${tableTheme.accentGlow}`
+      : "inset 0 0 36px rgba(0, 0, 0, 0.45)",
+    transition: "box-shadow 0.35s ease-out",
+  };
+
   return (
-    <div style={containerStyle}>
+    <div style={feltStyle}>
       <GameInfo playerView={playerView} turnPulse={model.turnPulse} />
       <OpponentInfo playerView={playerView} />
 
@@ -56,12 +67,15 @@ export function PlayingScreen({
           deckZone={model.deckZone}
           deckZoneName={model.deckZoneName}
           onOpenDiscard={() => setDiscardModalOpen(true)}
+          onDrawFromDeck={model.handleDrawFromDeck}
         />
       )}
 
       <HandViewer
         playerView={model.handPlayerView}
         onCardSelect={model.showCardSelection ? model.handleCardSelect : undefined}
+        onQuickPlay={model.handleQuickPlay}
+        onTapPersonalDeck={model.handleTapPersonalDeck}
         selectedCardId={model.selectedCard?.cardId}
         playableCardIds={model.highlightPlayable ? playableCardIds : undefined}
       />

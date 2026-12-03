@@ -30,6 +30,20 @@ export {
   suitSymbol,
   type NpcScoreRow,
 } from "../game-table-model";
+export { resolveTableTheme, type TableTheme } from "../table-theme";
+export {
+  computeBlackjackTotal,
+  courtEmblem,
+  getGameHudBadges,
+  groupCardsIntoBooks,
+  isBlackjackTable,
+  isCourtRank,
+  type BlackjackHandSummary,
+  type GameHudInput,
+  type HudBadge,
+  type HudBadgeTone,
+  type RankBook,
+} from "../tabletop-hud";
 export { BUILT_IN_SLUGS, isBuiltInSlug } from "./built-in-slugs";
 export { getNpcScoreRows } from "./npc-scores";
 export {

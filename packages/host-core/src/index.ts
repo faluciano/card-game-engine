@@ -45,6 +45,27 @@ export {
   type UseRulesetStoreResult,
 } from "./use-ruleset-store";
 export { colors, type Colors } from "./theme";
+export { resolveTableTheme, type TableTheme } from "./table-theme";
+export {
+  computeBlackjackTotal,
+  courtEmblem,
+  getGameHudBadges,
+  groupCardsIntoBooks,
+  isBlackjackTable,
+  isCourtRank,
+  type BlackjackHandSummary,
+  type GameHudInput,
+  type HudBadge,
+  type HudBadgeTone,
+  type RankBook,
+} from "./tabletop-hud";
+export {
+  diffCardTransitions,
+  snapshotCardLocations,
+  type CardTransition,
+  type CardTransitionKind,
+  type ZoneCardSnapshot,
+} from "./card-transitions";
 export { describeJoinUrl, type JoinUrlView } from "./join-url";
 export { describeJoinedPlayers } from "./joined-players";
 export { describeRoomClosure, type RoomClosureFacts } from "./room-closure";
