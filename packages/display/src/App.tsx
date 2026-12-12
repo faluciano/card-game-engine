@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { RelayDisplayHost, RelayError, type RelayDisplayStatus } from "@couch-kit/display";
+import { useMemo, useState } from "react";
+import { RelayError } from "@couch-kit/display";
+import { useRelayDisplayHost, type RelayDisplayHostOptions } from "@couch-kit/display/react";
 import { createHostRuntimeConfig, type HostGameState, type HostAction } from "@card-engine/shared";
 import {
   colors,
@@ -27,23 +28,23 @@ export function App(): React.JSX.Element {
 // ─── Display Room ──────────────────────────────────────────────────
 
 function DisplayRoom({ onNewRoom }: { readonly onNewRoom: () => void }): React.JSX.Element {
-  // The relay assigns the code — it is the only party that can tell whether a
-  // code is already taken — so it arrives a round trip after connecting.
-  const [roomId, setRoomId] = useState<string | null>(null);
-  const [status, setStatus] = useState<RelayDisplayStatus>("connecting");
   // How the room ended, for the banner: a refused or unreachable relay, a
   // room taken over by another tab, and an expired room need different words.
+  // Kept here rather than read from the hook's `error`, which clears once the
+  // connection reopens: the banner explains how the room *ended*.
   const [closure, setClosure] = useState<RoomClosureFacts>({
     wasOpen: false,
     errorCode: null,
     errorMessage: null,
   });
-  const [display] = useState(() => {
-    const display = new RelayDisplayHost<HostGameState, HostAction>({
+
+  // The hook owns the RelayDisplayHost: it opens the socket in an effect and
+  // stops it on cleanup, so StrictMode's double mount no longer tears down the
+  // room. Callbacks and game config are read live; only `url` recreates it.
+  const options = useMemo(
+    (): RelayDisplayHostOptions<HostGameState, HostAction> => ({
       url: RELAY_URL,
-      onRoomCode: setRoomId,
       onStatusChange: (next) => {
-        setStatus(next);
         if (next === "open") setClosure((c) => (c.wasOpen ? c : { ...c, wasOpen: true }));
       },
       onError: (error) => {
@@ -54,20 +55,20 @@ function DisplayRoom({ onNewRoom }: { readonly onNewRoom: () => void }): React.J
           errorMessage: error.message,
         }));
       },
-      // Reducer, action guard and per-player projection: see createHostRuntimeConfig.
+      // Reducer, action guard, join admission and per-player projection: see
+      // createHostRuntimeConfig.
       ...createHostRuntimeConfig(),
-    });
-    return display;
-  });
-
-  useEffect(() => () => display.stop(), [display]);
-
-  const state = useSyncExternalStore(display.subscribe, display.getState);
+    }),
+    [],
+  );
+  // The relay assigns the code — it is the only party that can tell whether a
+  // code is already taken — so `roomId` arrives a round trip after connecting.
+  const { state, dispatch, roomCode: roomId, status } = useRelayDisplayHost(options);
 
   // Host-side ruleset orchestration (seeds built-ins, handles install/uninstall
   // requested by phones) — the same hooks the Android TV host runs. A failed
   // install would otherwise only flip the phone's button back to "Get".
-  const syncNotice = useSyncErrorNotice(useRulesetSync(rulesetStore, state, display.dispatch));
+  const syncNotice = useSyncErrorNotice(useRulesetSync(rulesetStore, state, dispatch));
 
   const joinUrl =
     CONTROLLER_URL && roomId
@@ -90,7 +91,7 @@ function DisplayRoom({ onNewRoom }: { readonly onNewRoom: () => void }): React.J
         closedMessage={describeRoomClosure(closure)}
         onNewRoom={onNewRoom}
       />
-      <ScreenRouter state={state} dispatch={display.dispatch} joinUrl={joinUrl} roomId={roomId} />
+      <ScreenRouter state={state} dispatch={dispatch} joinUrl={joinUrl} roomId={roomId} />
       {syncNotice !== null && (
         <div
           role="status"
