@@ -52,6 +52,18 @@ jobs:
           ${{ matrix.coverage && '--coverage --coverage.provider=v8 --coverage.reporter=text-summary' || '' }}
         working-directory: packages/${{ matrix.package }}
 
+  # Playwright against the dev-only preview page: the phone game screen must
+  # fit common phone viewports without scrolling.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium
+        working-directory: packages/client
+      - run: bun run test:e2e
+        working-directory: packages/client
+
   validate:
     runs-on: ubuntu-latest
     steps:
