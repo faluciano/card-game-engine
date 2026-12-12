@@ -4,7 +4,12 @@ import { canReconnect, chooseConnectionScreen } from "./connection-view.js";
 // ─── chooseConnectionScreen ────────────────────────────────────────
 
 describe("chooseConnectionScreen", () => {
-  it("shows the join error first, whatever else is true", () => {
+  it("shows a host refusal first, even to a player who had joined", () => {
+    expect(chooseConnectionScreen("p1", null, true)).toBe("refused");
+    expect(chooseConnectionScreen(null, "Room not found", true)).toBe("refused");
+  });
+
+  it("shows the join error before anything but a refusal", () => {
     expect(chooseConnectionScreen("p1", "Room not found")).toBe("join_error");
   });
 

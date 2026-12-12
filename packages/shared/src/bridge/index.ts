@@ -27,5 +27,12 @@ export {
   hostReducerImpl,
   hostReducer,
 } from "./host-reducer";
-export { createHostRuntimeConfig, type HostRuntimeConfig } from "./host-runtime-config";
+export {
+  canJoinHost,
+  createHostRuntimeConfig,
+  JOIN_REJECTED_IN_PROGRESS,
+  type HostJoinDecision,
+  type HostJoinInfo,
+  type HostRuntimeConfig,
+} from "./host-runtime-config";
 export { getStartEligibility, type StartEligibility } from "./start-eligibility";
