@@ -10,7 +10,7 @@ import type { CSSProperties } from "react";
 import type { Card, CardInstanceId } from "@card-engine/shared";
 import { courtEmblem, isCourtRank, isRedSuit, suitSymbol } from "@card-engine/host-core/catalog";
 
-export type CardMiniSize = "sm" | "md" | "lg";
+export type CardMiniSize = "xs" | "sm" | "md" | "lg";
 
 interface CardMiniProps {
   readonly card: Card | null;
@@ -47,6 +47,16 @@ const SIZE_MAP: Readonly<
     }
   >
 > = {
+  // Other seats' hands in a compact table row (Blackjack).
+  xs: {
+    width: 38,
+    height: 54,
+    rankSize: 11,
+    cornerSuitSize: 8,
+    pipSize: 15,
+    emblemSize: 12,
+    radius: 5,
+  },
   sm: {
     width: 52,
     height: 74,

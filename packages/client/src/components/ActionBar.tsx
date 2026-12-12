@@ -41,10 +41,12 @@ const buttonsStyle: CSSProperties = {
   justifyContent: "center",
 };
 
+// Buttons share a row in equal widths, so Hit / Stand / Double Down stay on
+// one line on a phone even when one of them is disabled.
 const buttonBaseStyle: CSSProperties = {
   minHeight: 52,
-  minWidth: 104,
-  padding: "12px 22px",
+  minWidth: 88,
+  padding: "12px 10px",
   borderRadius: "var(--radius-pill)",
   border: "none",
   fontSize: 15,
@@ -52,8 +54,9 @@ const buttonBaseStyle: CSSProperties = {
   letterSpacing: 0.4,
   cursor: "pointer",
   transition: "transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease-out",
-  flex: "1 1 auto",
+  flex: "1 1 0",
   maxWidth: 210,
+  touchAction: "manipulation",
 };
 
 const waitingPillStyle: CSSProperties = {

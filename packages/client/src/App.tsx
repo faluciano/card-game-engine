@@ -25,6 +25,7 @@ import { ResultScreen } from "./screens/ResultScreen.js";
 import { Toast } from "./components/Toast.js";
 import { ConnectionIndicator } from "./components/ConnectionIndicator.js";
 import { ScreenTransition } from "./components/ScreenTransition.js";
+import { useWakeLock } from "./hooks/useWakeLock.js";
 import { chooseControllerTransport } from "./lib/controller-transport.js";
 import { chooseConnectionScreen } from "./lib/connection-view.js";
 
@@ -153,6 +154,10 @@ function GameClient({
     [state.playableCardIds],
   );
 
+  // Keep the screen on while in a room, so the phone does not lock (and
+  // drop off the table) while the player waits for their turn.
+  useWakeLock(status === "connected");
+
   // ── Guards (after all hooks) ──
   // A room-level failure is terminal, so show what went wrong and let the
   // player retype the code — ConnectingScreen would spin forever.
@@ -211,6 +216,7 @@ function GameClient({
             validActions={validActions}
             sendActionWithResult={sendActionWithResult}
             playableCardIds={playableCardIds}
+            ruleset={state.screen.tag === "game_table" ? state.screen.ruleset : null}
           />
           <Toast
             message={isMyError ? actionError.reason : null}

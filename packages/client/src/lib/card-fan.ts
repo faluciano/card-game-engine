@@ -11,7 +11,7 @@ import type { Card, FilteredZoneState, Player, PlayerId } from "@card-engine/sha
 export const DEFAULT_HAND_CARD_WIDTH = 74;
 export const DEFAULT_HAND_CARD_HEIGHT = 104;
 /** Minimum exposed horizontal strip per card so corner rank+suit stays readable. */
-export const MIN_CARD_VISIBLE_SLICE = 24;
+export const MIN_CARD_VISIBLE_SLICE = 20;
 /** Natural spacing between consecutive cards when plenty of width exists. */
 export const MAX_CARD_STEP = 68;
 
