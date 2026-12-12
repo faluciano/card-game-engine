@@ -22,12 +22,14 @@ import { CatalogScreen } from "./screens/CatalogScreen.js";
 import { LobbyScreen } from "./screens/LobbyScreen.js";
 import { PlayingScreen } from "./screens/PlayingScreen.js";
 import { ResultScreen } from "./screens/ResultScreen.js";
+import { RefusedScreen } from "./screens/RefusedScreen.js";
 import { Toast } from "./components/Toast.js";
 import { ConnectionIndicator } from "./components/ConnectionIndicator.js";
 import { ScreenTransition } from "./components/ScreenTransition.js";
 import { useWakeLock } from "./hooks/useWakeLock.js";
 import { chooseControllerTransport } from "./lib/controller-transport.js";
 import { chooseConnectionScreen } from "./lib/connection-view.js";
+import { toHostRefusal, type HostRefusal } from "./lib/host-refusal.js";
 
 const STORAGE_KEY = "ck_player_name";
 
@@ -125,20 +127,45 @@ function GameClient({
   // view rather than the whole game and cannot reduce over it. It renders what
   // the host sends — which is the point, since the cards it must not see are
   // never delivered.
-  const { status, state, playerId, sendAction, sendActionWithResult, disconnectReason, reconnect } =
-    useGameClient<HostClientView, HostAction>({
-      initialState: EMPTY_CLIENT_VIEW,
-      name: playerName,
-      createTransport: transport.createTransport,
-      // A new code connects to the new room at once, with a fresh retry budget.
-      connectionKey: transport.connectionKey,
-    });
+  // The host refused this phone's JOIN or removed the player. couch-kit
+  // reports it but keeps the socket (and, after a kick, would reconnect and
+  // knock again), so stop the client and say why until the player retries.
+  const [refusal, setRefusal] = useState<HostRefusal | null>(null);
+
+  const {
+    status,
+    state,
+    playerId,
+    sendAction,
+    sendActionWithResult,
+    disconnectReason,
+    disconnect,
+    reconnect,
+  } = useGameClient<HostClientView, HostAction>({
+    initialState: EMPTY_CLIENT_VIEW,
+    name: playerName,
+    createTransport: transport.createTransport,
+    // A new code connects to the new room at once, with a fresh retry budget.
+    connectionKey: transport.connectionKey,
+    onError: (error) => {
+      const next = toHostRefusal(error);
+      if (next === null) return;
+      setRefusal(next);
+      disconnect();
+    },
+  });
+
+  const retryAfterRefusal = (): void => {
+    setRefusal(null);
+    reconnect();
+  };
 
   // After a final relay error (wrong or expired code, a busy server) the
   // player may enter the same code again — say, once the display is up.
   // Setting an unchanged code changes nothing, so retry it explicitly.
   const roomId = transport.kind === "relay" ? transport.roomId : null;
   const handleJoin = (code: string): void => {
+    setRefusal(null);
     if (normalizeRoomCode(code) === roomId) reconnect();
     else onRejoin(code);
   };
@@ -163,7 +190,10 @@ function GameClient({
   // player retype the code — ConnectingScreen would spin forever.
   // A transient drop keeps `playerId`, so the game stays up (with the
   // indicator) while couch-kit reconnects; see chooseConnectionScreen.
-  const connectionScreen = chooseConnectionScreen(playerId, joinError);
+  const connectionScreen = chooseConnectionScreen(playerId, joinError, refusal !== null);
+  if (connectionScreen === "refused" && refusal !== null) {
+    return <RefusedScreen refusal={refusal} onRetry={retryAfterRefusal} />;
+  }
   if (connectionScreen === "join_error") {
     return <JoinScreen onJoin={handleJoin} error={joinError} />;
   }

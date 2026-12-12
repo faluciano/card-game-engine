@@ -8,6 +8,9 @@ export type ClientStatus = "connecting" | "connected" | "disconnected" | "error"
 /**
  * Which top-level screen the controller shows:
  *
+ * - `refused`: the host refused this phone's JOIN (a game in progress, a full
+ *   lobby) or removed the player. The client has stopped retrying; the player
+ *   can try again later.
  * - `join_error`: the relay refused the room for good (wrong or expired code,
  *   full room); the player has to enter a code again.
  * - `connecting`: this phone has not joined yet, or its identity ended with a
@@ -17,12 +20,16 @@ export type ClientStatus = "connecting" | "connected" | "disconnected" | "error"
  *   instead of being torn down (and any open picker or selection lost) on
  *   every blip.
  */
-export type ConnectionScreen = "join_error" | "connecting" | "game";
+export type ConnectionScreen = "refused" | "join_error" | "connecting" | "game";
 
 export function chooseConnectionScreen(
   playerId: string | null,
   joinError: string | null,
+  refused = false,
 ): ConnectionScreen {
+  // First: a kicked player may still hold a `playerId`, and must not be left
+  // looking at a game that no longer has them.
+  if (refused) return "refused";
   if (joinError) return "join_error";
   if (!playerId) return "connecting";
   return "game";
