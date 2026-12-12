@@ -128,32 +128,22 @@ function GameClient({
   // the host sends — which is the point, since the cards it must not see are
   // never delivered.
   // The host refused this phone's JOIN or removed the player. couch-kit
-  // reports it but keeps the socket (and, after a kick, would reconnect and
-  // knock again), so stop the client and say why until the player retries.
+  // closes the connection and stops retrying on its own; keep the host's
+  // reason from the error, since `disconnectReason` only has the code.
   const [refusal, setRefusal] = useState<HostRefusal | null>(null);
 
-  const {
-    status,
-    state,
-    playerId,
-    sendAction,
-    sendActionWithResult,
-    disconnectReason,
-    disconnect,
-    reconnect,
-  } = useGameClient<HostClientView, HostAction>({
-    initialState: EMPTY_CLIENT_VIEW,
-    name: playerName,
-    createTransport: transport.createTransport,
-    // A new code connects to the new room at once, with a fresh retry budget.
-    connectionKey: transport.connectionKey,
-    onError: (error) => {
-      const next = toHostRefusal(error);
-      if (next === null) return;
-      setRefusal(next);
-      disconnect();
-    },
-  });
+  const { status, state, playerId, sendAction, sendActionWithResult, disconnectReason, reconnect } =
+    useGameClient<HostClientView, HostAction>({
+      initialState: EMPTY_CLIENT_VIEW,
+      name: playerName,
+      createTransport: transport.createTransport,
+      // A new code connects to the new room at once, with a fresh retry budget.
+      connectionKey: transport.connectionKey,
+      onError: (error) => {
+        const next = toHostRefusal(error);
+        if (next !== null) setRefusal(next);
+      },
+    });
 
   const retryAfterRefusal = (): void => {
     setRefusal(null);

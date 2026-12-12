@@ -1,16 +1,14 @@
 // ─── Host Refusal ──────────────────────────────────────────────────
 // The host said this phone may not play: it refused the JOIN (the game's
 // `canJoin` — a game in progress, a full lobby) or removed the player
-// (`kickPlayer`). couch-kit reports both through `onError` and leaves the
-// socket up, so without handling them the phone spins on "Joining game..."
-// forever, or keeps retrying a door that stays shut. Kept pure so the
-// mapping is testable without a DOM.
+// (`kickPlayer`). couch-kit treats both as final — it closes the connection,
+// stops reconnecting and sets `disconnectReason` — but its
+// `describeRelayError` text is generic. The host's own reason ("A game is
+// already in progress…") only arrives with the error passed to `onError`, so
+// the controller keeps it from there. Kept pure so the mapping is testable
+// without a DOM.
 
-/** couch-kit `ErrorCodes` values this controller treats as a refusal. */
-export const REFUSAL_CODES = {
-  JOIN_REJECTED: "JOIN_REJECTED",
-  KICKED: "KICKED",
-} as const;
+import { ErrorCodes } from "@couch-kit/client/core";
 
 /** Why the host will not seat this phone, worded for the player. */
 export interface HostRefusal {
@@ -34,13 +32,13 @@ export function toHostRefusal(error: {
 }): HostRefusal | null {
   const message = error.message?.trim() ?? "";
   switch (error.code) {
-    case REFUSAL_CODES.JOIN_REJECTED:
+    case ErrorCodes.JOIN_REJECTED:
       return {
         kind: "join_rejected",
         title: "Can't join yet",
         message: message || REJECTED_FALLBACK,
       };
-    case REFUSAL_CODES.KICKED:
+    case ErrorCodes.KICKED:
       return {
         kind: "kicked",
         title: "Removed from the game",
