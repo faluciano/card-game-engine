@@ -96,6 +96,31 @@ const subHintStyle: CSSProperties = {
   letterSpacing: 0.3,
 };
 
+// With no discard pile and nothing to draw (Blackjack) the deck is just a
+// count, so it shrinks to a one-line pill instead of a card stack.
+const deckPillRowStyle: CSSProperties = {
+  display: "flex",
+  justifyContent: "center",
+  flexShrink: 0,
+};
+
+const deckPillStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  padding: "3px 10px",
+  borderRadius: "var(--radius-pill)",
+  backgroundColor: "rgba(10, 16, 22, 0.65)",
+  border: "1px solid rgba(255, 255, 255, 0.1)",
+  fontSize: 12,
+  color: "var(--color-text-muted)",
+};
+
+const deckPillCountStyle: CSSProperties = {
+  color: "var(--color-text)",
+  fontWeight: 700,
+};
+
 // ─── Component ─────────────────────────────────────────────────────
 
 export function CompactZones({
@@ -105,8 +130,21 @@ export function CompactZones({
   deckZoneName,
   onOpenDiscard,
   onDrawFromDeck,
-}: CompactZonesProps): React.JSX.Element {
+}: CompactZonesProps): React.JSX.Element | null {
   const discardTopCard = discardCards[0] ?? null;
+  const hasDiscard = discardZone != null && discardZone.cardCount > 0;
+
+  if (!hasDiscard && !onDrawFromDeck) {
+    if (deckZone == null || deckZone.cardCount === 0) return null;
+    return (
+      <div style={deckPillRowStyle}>
+        <span style={deckPillStyle}>
+          {formatZoneName(deckZoneName)}
+          <span style={deckPillCountStyle}>{deckZone.cardCount}</span>
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div style={rowStyle}>

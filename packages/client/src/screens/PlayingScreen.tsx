@@ -6,7 +6,7 @@
 import type React from "react";
 import { useState } from "react";
 import type { CSSProperties } from "react";
-import type { PlayerView, ValidAction } from "@card-engine/shared";
+import type { PlayerView, RulesetSummary, ValidAction } from "@card-engine/shared";
 import { usePlayingScreenModel } from "../hooks/usePlayingScreenModel.js";
 import type { SendActionWithResult } from "../hooks/useGameActionSender.js";
 import { GameInfo } from "../components/GameInfo.js";
@@ -17,12 +17,15 @@ import { OpponentInfo } from "../components/OpponentInfo.js";
 import { CompactZones } from "../components/CompactZones.js";
 import { DiscardPileModal } from "../components/DiscardPileModal.js";
 import { Toast } from "../components/Toast.js";
+import { HowToPlaySheet } from "../components/HowToPlaySheet.js";
 
 interface PlayingScreenProps {
   readonly playerView: PlayerView;
   readonly validActions: readonly ValidAction[];
   readonly sendActionWithResult: SendActionWithResult;
   readonly playableCardIds: ReadonlySet<string>;
+  /** The game being played; its instructions back the "How to play" button. */
+  readonly ruleset?: RulesetSummary | null;
 }
 
 const baseContainerStyle: CSSProperties = {
@@ -41,9 +44,12 @@ export function PlayingScreen({
   validActions,
   sendActionWithResult,
   playableCardIds,
+  ruleset = null,
 }: PlayingScreenProps): React.JSX.Element {
   const model = usePlayingScreenModel({ playerView, validActions, sendActionWithResult });
   const [discardModalOpen, setDiscardModalOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const instructions = ruleset?.instructions ?? [];
 
   const { tableTheme } = model;
   const feltStyle: CSSProperties = {
@@ -57,7 +63,12 @@ export function PlayingScreen({
 
   return (
     <div style={feltStyle}>
-      <GameInfo playerView={playerView} turnPulse={model.turnPulse} />
+      <GameInfo
+        playerView={playerView}
+        validActions={validActions}
+        turnPulse={model.turnPulse}
+        onShowRules={instructions.length > 0 ? () => setRulesOpen(true) : undefined}
+      />
       <OpponentInfo playerView={playerView} />
 
       {model.hasCompactZones && (
@@ -100,6 +111,15 @@ export function PlayingScreen({
 
       {discardModalOpen && (
         <DiscardPileModal cards={model.discardCards} onClose={() => setDiscardModalOpen(false)} />
+      )}
+
+      {rulesOpen && ruleset && (
+        <HowToPlaySheet
+          gameName={ruleset.name}
+          description={ruleset.description}
+          instructions={instructions}
+          onClose={() => setRulesOpen(false)}
+        />
       )}
     </div>
   );

@@ -149,6 +149,23 @@ describe("createHostClientView", () => {
     expect(serialized).not.toContain("draw_pile, hand");
   });
 
+  it("carries the ruleset's description and instructions for the how-to-play sheet", () => {
+    let state = createHostInitialState();
+    const base = makeTestRuleset();
+    const ruleset: CardGameRuleset = {
+      ...base,
+      meta: { ...base.meta, description: "A test.", instructions: ["Draw a card."] },
+    };
+    state = hostReducer(state, { type: "SELECT_RULESET", ruleset });
+    const view = createHostClientView(state, "p1");
+
+    expect(view.screen.tag).toBe("lobby");
+    if (view.screen.tag !== "ruleset_picker") {
+      expect(view.screen.ruleset.description).toBe("A test.");
+      expect(view.screen.ruleset.instructions).toEqual(["Draw a card."]);
+    }
+  });
+
   it("sends an action error only to the player who was refused", () => {
     const state: HostGameState = {
       ...makeStartedGameState(),

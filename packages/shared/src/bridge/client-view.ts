@@ -24,11 +24,16 @@ import {
 } from "../engine/action-validator";
 import { getPhaseMachine } from "./engine-cache";
 
-/** Ruleset identity, without shipping the whole ruleset to every phone. */
+/**
+ * Ruleset identity and how-to-play text, without shipping the whole ruleset
+ * to every phone.
+ */
 export interface RulesetSummary {
   readonly slug: string;
   readonly name: string;
   readonly version: string;
+  readonly description?: string;
+  readonly instructions?: readonly string[];
 }
 
 /** Screen navigation, carrying only the ruleset fields a controller reads. */
@@ -85,6 +90,8 @@ function summarize(ruleset: CardGameRuleset): RulesetSummary {
     slug: ruleset.meta.slug,
     name: ruleset.meta.name,
     version: ruleset.meta.version,
+    ...(ruleset.meta.description ? { description: ruleset.meta.description } : {}),
+    ...(ruleset.meta.instructions ? { instructions: ruleset.meta.instructions } : {}),
   };
 }
 

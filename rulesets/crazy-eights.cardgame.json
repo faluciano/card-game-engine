@@ -11,7 +11,16 @@
     },
     "description": "Match cards by rank or suit, play eights as wildcards to change the active suit",
     "tags": ["matching", "shedding", "classic", "wildcards"],
-    "license": "public-domain"
+    "license": "public-domain",
+    "instructions": [
+      "Be the first to get rid of every card in your hand.",
+      "Everyone gets five cards and one card starts the discard pile.",
+      "On your turn tap a card and play it if it matches the top card's rank or suit.",
+      "Eights are wild: play one any time, then pick the suit the next player has to follow.",
+      "After an eight, only the chosen suit (or another eight) can be played.",
+      "If you cannot play, tap Draw Card to take one card; that ends your turn.",
+      "When the draw pile runs out, the discard pile (except its top card) is shuffled to make a new one."
+    ]
   },
   "deck": {
     "preset": "standard_52",

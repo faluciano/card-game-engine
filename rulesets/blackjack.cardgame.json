@@ -11,7 +11,16 @@
     },
     "description": "Classic casino card game where players try to beat the dealer by getting closest to 21 without going over",
     "tags": ["banking", "casino", "dealer-vs-players", "classic"],
-    "license": "public-domain"
+    "license": "public-domain",
+    "instructions": [
+      "Beat the dealer: finish closer to 21 than the dealer without going over.",
+      "Number cards count their number, J, Q and K count 10, and an Ace counts 11 or 1, whichever helps you.",
+      "Everyone gets two cards. The dealer shows one card and keeps the other face down.",
+      "On your turn tap Hit to take a card or Stand to stop. Double Down takes exactly one more card and ends your turn; it is only allowed on your first two cards.",
+      "Go over 21 and you bust and lose, whatever the dealer does. Reaching 21 ends your turn for you.",
+      "When everyone is done the dealer turns over the hidden card and draws until reaching 17 or more.",
+      "You win if the dealer busts or you finish higher. The same total is a push (a tie)."
+    ]
   },
   "deck": {
     "preset": "standard_52",

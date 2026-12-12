@@ -3,6 +3,7 @@
 // select games while waiting for the host to start.
 
 import type React from "react";
+import { useState } from "react";
 import type { CSSProperties } from "react";
 import type { CatalogGame, HostAction, HostClientView } from "@card-engine/shared";
 import { findInstalledVersion, isBuiltInSlug } from "@card-engine/host-core/catalog";
@@ -11,6 +12,7 @@ import { useCatalogInstaller } from "../hooks/useCatalogInstaller.js";
 import { GameCard } from "../components/GameCard.js";
 import { CenteredState } from "../components/CenteredState.js";
 import { SelectedGame } from "../components/SelectedGame.js";
+import { HowToPlaySheet } from "../components/HowToPlaySheet.js";
 
 // ─── Types ─────────────────────────────────────────────────────────
 
@@ -111,6 +113,13 @@ const changeNameButtonStyle: CSSProperties = {
   transition: "border-color 0.2s ease",
 };
 
+const rulesButtonStyle: CSSProperties = {
+  ...changeNameButtonStyle,
+  alignSelf: "center",
+  color: "var(--color-text)",
+  fontWeight: 600,
+};
+
 // ─── Component ─────────────────────────────────────────────────────
 
 export function LobbyScreen({
@@ -123,6 +132,9 @@ export function LobbyScreen({
   const installer = useCatalogInstaller(sendAction);
 
   const playerName = state.players[playerId]?.name ?? "Player";
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const lobbyRuleset = state.screen.tag === "lobby" ? state.screen.ruleset : null;
+  const instructions = lobbyRuleset?.instructions ?? [];
 
   // Currently selected game slug (from lobby screen state)
   const selectedSlug = state.screen.tag === "lobby" ? state.screen.ruleset.slug : null;
@@ -146,7 +158,21 @@ export function LobbyScreen({
           </button>
         )}
         <p style={waitingStyle}>Waiting for host to start the game...</p>
+        {lobbyRuleset !== null && instructions.length > 0 && (
+          <button type="button" style={rulesButtonStyle} onClick={() => setRulesOpen(true)}>
+            How to play {lobbyRuleset.name}
+          </button>
+        )}
       </div>
+
+      {rulesOpen && lobbyRuleset !== null && (
+        <HowToPlaySheet
+          gameName={lobbyRuleset.name}
+          description={lobbyRuleset.description}
+          instructions={instructions}
+          onClose={() => setRulesOpen(false)}
+        />
+      )}
 
       {installer.error !== null && (
         <div role="alert" style={errorBannerStyle}>

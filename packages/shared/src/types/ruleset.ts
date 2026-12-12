@@ -19,6 +19,11 @@ export interface RulesetMeta {
   readonly description?: string;
   readonly tags?: readonly string[];
   readonly license?: string;
+  /**
+   * How to play, one short rule per entry, shown on the phones from a
+   * "How to play" button. Plain text.
+   */
+  readonly instructions?: readonly string[];
 }
 
 // ─── Deck Configuration ────────────────────────────────────────────

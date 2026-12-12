@@ -51,6 +51,13 @@ function getEffectiveVisibility(
 }
 
 /** Determines if a player can act in the current phase. */
+/** The player whose turn it is, when the current phase is turn-based. */
+function activePlayerId(state: CardGameState): PlayerId | null {
+  const phase = state.ruleset.phases.find((p) => p.name === state.currentPhase);
+  if (phase?.kind !== "turn_based") return null;
+  return state.players[state.currentPlayerIndex]?.id ?? null;
+}
+
 function isPlayerActive(state: CardGameState, playerIndex: number): boolean {
   const phase = state.ruleset.phases.find((p) => p.name === state.currentPhase);
   if (phase?.kind === "all_players") return true;
@@ -167,6 +174,7 @@ export function createPlayerView(state: CardGameState, playerId: PlayerId): Play
     variables: filterPublicVariables(state.variables, publicVars),
     stringVariables: filterPublicVariables(state.stringVariables, publicVars),
     turnNumber: state.turnNumber,
+    activePlayerId: activePlayerId(state),
     ui: state.ruleset.ui,
   };
 }

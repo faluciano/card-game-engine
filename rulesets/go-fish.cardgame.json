@@ -11,7 +11,16 @@
     },
     "description": "Ask another player for a rank you hold. If they have it, take their cards and ask again; if not, go fish. Collect books of four to win",
     "tags": ["collecting", "asking", "classic", "kids", "family"],
-    "license": "public-domain"
+    "license": "public-domain",
+    "instructions": [
+      "Collect the most books. A book is all four cards of one rank.",
+      "Each player gets seven cards with two players, five with three or four.",
+      "On your turn tap a card to pick its rank, then tap the player to ask. You can only ask for a rank you already hold.",
+      "If they have any, they hand all of them over and you ask again.",
+      "If not, you go fish and draw a card. If it is the rank you asked for, you go again; otherwise your turn ends.",
+      "Four of a kind goes straight to your books.",
+      "If your hand runs empty you draw a card at the start of your turn. The game ends when all 13 books are made."
+    ]
   },
   "deck": {
     "preset": "standard_52",

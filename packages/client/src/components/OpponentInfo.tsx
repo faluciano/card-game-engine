@@ -1,6 +1,8 @@
 // ─── Opponent Info ─────────────────────────────────────────────────
 // Compact tabletop seat pills showing opponents, their card/deck counts,
-// and Go Fish book counts.
+// and Go Fish book counts. Opponents whose hand is face-up (Blackjack)
+// already have a row on the table, so they are left out here. The
+// player whose turn it is gets a gold outline.
 
 import type React from "react";
 import type { CSSProperties } from "react";
@@ -75,12 +77,19 @@ const booksBadgeStyle: CSSProperties = {
   color: "var(--color-gold)",
 };
 
+const activePillStyle: CSSProperties = {
+  ...pillStyle,
+  border: "1px solid rgba(231, 194, 106, 0.7)",
+  boxShadow: "0 0 10px rgba(231, 194, 106, 0.25)",
+};
+
 export function OpponentInfo({ playerView }: OpponentInfoProps): React.JSX.Element | null {
   const { myPlayerId, players, zones } = playerView;
 
   const opponents = players
     .map((player, index) => ({ player, index }))
-    .filter(({ player }) => player.id !== myPlayerId);
+    .filter(({ player }) => player.id !== myPlayerId)
+    .filter(({ index }) => !zones[`hand:${index}`]?.cards.some((card) => card !== null));
 
   if (opponents.length === 0) return null;
 
@@ -94,7 +103,10 @@ export function OpponentInfo({ playerView }: OpponentInfoProps): React.JSX.Eleme
         const initial = player.name.trim().charAt(0).toUpperCase() || "?";
 
         return (
-          <div key={player.id} style={pillStyle}>
+          <div
+            key={player.id}
+            style={player.id === playerView.activePlayerId ? activePillStyle : pillStyle}
+          >
             <span style={avatarStyle}>{initial}</span>
             <span style={nameStyle}>{player.name}</span>
             <span style={countBadgeStyle} title="Cards">

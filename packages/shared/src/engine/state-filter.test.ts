@@ -1000,6 +1000,20 @@ describe("state-filter", () => {
   });
 });
 
+// ─── Active player and hand values ─────────────────────────────────
+
+describe("createPlayerView activePlayerId", () => {
+  it("names the current player in a turn-based phase", () => {
+    const state = createMockState({ currentPlayerIndex: 1 });
+    expect(createPlayerView(state, makePlayerId("p1")).activePlayerId).toBe("dealer");
+  });
+
+  it("is null while the engine acts on its own", () => {
+    const state = createMockState({ currentPhase: "dealer_turn" });
+    expect(createPlayerView(state, makePlayerId("p1")).activePlayerId).toBeNull();
+  });
+});
+
 // ─── createTableZoneView ───────────────────────────────────────────
 
 describe("createTableZoneView", () => {

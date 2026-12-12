@@ -62,6 +62,7 @@ const MetaSchema = z.object({
   description: z.optional(nonEmptyString()),
   tags: z.optional(z.array(nonEmptyString())),
   license: z.optional(nonEmptyString()),
+  instructions: z.optional(z.array(nonEmptyString()).check(z.minLength(1))),
 });
 
 const CardTemplateSchema = z.object({

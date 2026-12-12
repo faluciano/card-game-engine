@@ -114,6 +114,28 @@ describe("optional meta fields accepted", () => {
     }
   });
 
+  it("parses ruleset with instructions", () => {
+    const ruleset = makeMinimalRuleset({
+      meta: { instructions: ["Get rid of your cards.", "Eights are wild."] },
+    });
+
+    const result = safeParseRuleset(ruleset);
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.meta.instructions).toEqual(["Get rid of your cards.", "Eights are wild."]);
+    }
+  });
+
+  it("rejects empty instructions", () => {
+    expect(safeParseRuleset(makeMinimalRuleset({ meta: { instructions: [] } })).success).toBe(
+      false,
+    );
+    expect(safeParseRuleset(makeMinimalRuleset({ meta: { instructions: [""] } })).success).toBe(
+      false,
+    );
+  });
+
   it("parses ruleset with ALL optional meta fields", () => {
     const ruleset = makeMinimalRuleset({
       meta: {

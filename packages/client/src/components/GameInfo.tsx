@@ -1,19 +1,24 @@
 // ─── Game Info ─────────────────────────────────────────────────────
-// Compact tabletop status bar showing phase, turn/score, live game HUD
-// badges (Hearts broken, War pot, Go Fish books/catch), and a luminous
-// "Your Turn" spotlight pill.
+// Compact tabletop status bar: whose turn it is in plain words (and on
+// your turn, what you can do), the score once anyone has one, the
+// active suit, a button for the game's rules, and live game HUD badges
+// (Hearts broken, War pot, Go Fish books/catch).
 
 import type React from "react";
 import { useMemo } from "react";
 import type { CSSProperties } from "react";
-import type { PlayerView } from "@card-engine/shared";
-import { formatPhaseName, getGameHudBadges, type HudBadge } from "@card-engine/host-core/catalog";
+import type { PlayerView, ValidAction } from "@card-engine/shared";
+import { getGameHudBadges, type HudBadge } from "@card-engine/host-core/catalog";
+import { describeGameStatus, hasAnyScore } from "../lib/game-status.js";
 import { ActiveSuitBadge } from "./ActiveSuitBadge.js";
 
 interface GameInfoProps {
   readonly playerView: PlayerView;
-  /** When true, plays a more noticeable pulse animation on the turn badge. */
+  readonly validActions: readonly ValidAction[];
+  /** When true, plays a more noticeable pulse when your turn starts. */
   readonly turnPulse?: boolean;
+  /** Opens the how-to-play sheet; the button is hidden without it. */
+  readonly onShowRules?: () => void;
 }
 
 const wrapperStyle: CSSProperties = {
@@ -27,7 +32,8 @@ const barStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 10,
-  padding: "8px 12px",
+  // The right side leaves room for the fixed connection dot.
+  padding: "8px 30px 8px 12px",
   borderRadius: "var(--radius-lg)",
   backgroundColor: "rgba(10, 16, 22, 0.72)",
   border: "1px solid rgba(255, 255, 255, 0.1)",
@@ -46,7 +52,7 @@ const cellStyle: CSSProperties = {
   flexDirection: "column",
   alignItems: "center",
   gap: 1,
-  flex: 1,
+  flexShrink: 0,
   minWidth: 0,
 };
 
@@ -67,22 +73,53 @@ const valueStyle: CSSProperties = {
   maxWidth: "100%",
 };
 
-const turnIndicatorStyle: CSSProperties = {
-  padding: "5px 11px",
-  borderRadius: "var(--radius-pill)",
-  background: "linear-gradient(135deg, #f3d786 0%, #d4a644 100%)",
-  color: "#15120a",
-  fontSize: 11,
-  fontWeight: 800,
-  textTransform: "uppercase",
-  letterSpacing: 0.7,
-  whiteSpace: "nowrap",
-  boxShadow: "0 2px 10px rgba(231, 194, 106, 0.35)",
+const statusBlockStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: 1,
 };
 
-const turnIndicatorPulseStyle: CSSProperties = {
-  ...turnIndicatorStyle,
-  animation: "turnPulseNotify 1s ease-out",
+const statusTitleStyle: CSSProperties = {
+  fontSize: 15,
+  fontWeight: 800,
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+};
+
+const statusTitleMineStyle: CSSProperties = {
+  ...statusTitleStyle,
+  color: "var(--color-gold)",
+};
+
+const statusTitleMinePulseStyle: CSSProperties = {
+  ...statusTitleMineStyle,
+  animation: "turnPulseText 1s ease-out",
+};
+
+const statusDetailStyle: CSSProperties = {
+  fontSize: 12,
+  color: "var(--color-text-muted)",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+};
+
+const rulesButtonStyle: CSSProperties = {
+  flexShrink: 0,
+  width: 34,
+  height: 34,
+  borderRadius: "50%",
+  border: "1px solid rgba(255, 255, 255, 0.18)",
+  backgroundColor: "rgba(255, 255, 255, 0.08)",
+  color: "var(--color-text)",
+  fontSize: 16,
+  fontWeight: 800,
+  fontFamily: "inherit",
+  cursor: "pointer",
+  touchAction: "manipulation",
 };
 
 const badgesRowStyle: CSSProperties = {
@@ -142,20 +179,22 @@ function badgeColors(badge: HudBadge): CSSProperties {
   }
 }
 
-export function GameInfo({ playerView, turnPulse = false }: GameInfoProps): React.JSX.Element {
-  const {
-    currentPhase,
-    turnNumber,
-    scores,
-    isMyTurn,
-    myPlayerId,
-    stringVariables,
-    variables,
-    zones,
-    players,
-  } = playerView;
+export function GameInfo({
+  playerView,
+  validActions,
+  turnPulse = false,
+  onShowRules,
+}: GameInfoProps): React.JSX.Element {
+  const { scores, isMyTurn, myPlayerId, stringVariables, variables, zones, players } = playerView;
 
   const myScore = scores[myPlayerId] ?? 0;
+  const status = describeGameStatus(playerView, validActions);
+  const titleStyle =
+    status.tone !== "mine"
+      ? statusTitleStyle
+      : turnPulse
+        ? statusTitleMinePulseStyle
+        : statusTitleMineStyle;
   const activeSuit = stringVariables?.active_suit ?? "";
 
   const hudBadges = useMemo(() => {
@@ -174,22 +213,28 @@ export function GameInfo({ playerView, turnPulse = false }: GameInfoProps): Reac
   return (
     <div style={wrapperStyle}>
       <div style={isMyTurn ? barMyTurnStyle : barStyle}>
-        <div style={cellStyle}>
-          <span style={labelStyle}>Phase</span>
-          <span style={valueStyle}>{formatPhaseName(currentPhase)}</span>
+        <div style={statusBlockStyle} role="status" aria-live="polite">
+          <span style={titleStyle}>{status.title}</span>
+          {status.detail && <span style={statusDetailStyle}>{status.detail}</span>}
         </div>
-        <div style={cellStyle}>
-          <span style={labelStyle}>Turn</span>
-          <span style={valueStyle}>{turnNumber}</span>
-        </div>
-        <div style={cellStyle}>
-          <span style={labelStyle}>Score</span>
-          <span style={{ ...valueStyle, color: "var(--color-gold)" }}>{myScore}</span>
-        </div>
-        {isMyTurn && (
-          <div style={turnPulse ? turnIndicatorPulseStyle : turnIndicatorStyle}>Your Turn</div>
+        {/* Games like Blackjack only score at the end of a round. */}
+        {hasAnyScore(playerView) && (
+          <div style={cellStyle}>
+            <span style={labelStyle}>Score</span>
+            <span style={{ ...valueStyle, color: "var(--color-gold)" }}>{myScore}</span>
+          </div>
         )}
         <ActiveSuitBadge activeSuit={activeSuit} />
+        {onShowRules && (
+          <button
+            type="button"
+            style={rulesButtonStyle}
+            onClick={onShowRules}
+            aria-label="How to play"
+          >
+            ?
+          </button>
+        )}
       </div>
 
       {hudBadges.length > 0 && (
