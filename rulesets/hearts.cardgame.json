@@ -11,7 +11,16 @@
     },
     "description": "Trick-taking avoidance game: follow suit, dodge hearts and the Queen of Spades, or shoot the moon. Lowest score when someone reaches 100 wins",
     "tags": ["trick-taking", "avoidance", "classic", "strategy"],
-    "license": "public-domain"
+    "license": "public-domain",
+    "instructions": [
+      "Score as few points as you can. Each heart you take is 1 point and the Queen of Spades is 13.",
+      "Four players get 13 cards each. Whoever holds the 2 of clubs leads it to the first trick.",
+      "Follow the suit that was led if you can. If you cannot, play anything.",
+      "The highest card of the suit led wins the trick, and its winner leads the next one.",
+      "You cannot lead hearts until a heart has been played on an earlier trick, unless hearts are all you have.",
+      "Shoot the moon: take every heart and the Queen of Spades, and everyone else gets 26 points instead of you.",
+      "Rounds continue until someone reaches 100 points. The lowest score wins."
+    ]
   },
   "deck": {
     "preset": "standard_52",

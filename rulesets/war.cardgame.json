@@ -11,7 +11,15 @@
     },
     "description": "Both players flip a card at once; the higher card takes both. A tie means war: burn three cards face-down and flip again for the whole pot",
     "tags": ["comparing", "simultaneous", "classic", "kids"],
-    "license": "public-domain"
+    "license": "public-domain",
+    "instructions": [
+      "Win every card in the deck.",
+      "The deck is split evenly between the two players.",
+      "Both players tap Flip to turn over their top card. The higher card wins both, Aces high.",
+      "A tie means war: each player puts three cards face down, then both flip again, and the winner takes the whole pile.",
+      "When your pile runs out, the cards you have won are shuffled into a new pile.",
+      "The game ends when one player has no cards left."
+    ]
   },
   "deck": {
     "preset": "standard_52",

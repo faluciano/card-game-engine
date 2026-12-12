@@ -140,6 +140,12 @@ export interface PlayerView {
   readonly variables: Readonly<Record<string, number>>;
   readonly stringVariables: Readonly<Record<string, string>>;
   readonly turnNumber: number;
+  /**
+   * The player whose turn it is in a turn-based phase; null while the
+   * engine acts on its own (dealing, the dealer's turn) or everyone acts
+   * at once.
+   */
+  readonly activePlayerId: PlayerId | null;
   readonly ui?: UIConfig;
 }
 
