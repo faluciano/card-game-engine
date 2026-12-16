@@ -8,8 +8,7 @@ import { evaluateCondition, type EvalContext } from "./expression-evaluator";
 
 /** The result of evaluating a phase transition. */
 export type TransitionResult =
-  | { readonly kind: "stay" }
-  | { readonly kind: "advance"; readonly nextPhase: string };
+  { readonly kind: "stay" } | { readonly kind: "advance"; readonly nextPhase: string };
 
 /**
  * Manages phase transitions for a game.

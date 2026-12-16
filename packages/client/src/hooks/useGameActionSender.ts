@@ -16,8 +16,7 @@ import {
 
 /** What `sendActionWithResult` resolves with: the host's answer to one move. */
 export type SendActionResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly code: string; readonly message: string };
+  { readonly ok: true } | { readonly ok: false; readonly code: string; readonly message: string };
 
 /** Sends a move and resolves once the host has answered (it never rejects). */
 export type SendActionWithResult = (action: HostAction) => Promise<SendActionResult>;

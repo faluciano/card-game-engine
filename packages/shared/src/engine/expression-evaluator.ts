@@ -41,19 +41,7 @@ export interface FunctionCall {
 }
 
 export type BinaryOperator =
-  | "<"
-  | ">"
-  | "<="
-  | ">="
-  | "=="
-  | "!="
-  | "&&"
-  | "||"
-  | "+"
-  | "-"
-  | "*"
-  | "/"
-  | "%";
+  "<" | ">" | "<=" | ">=" | "==" | "!=" | "&&" | "||" | "+" | "-" | "*" | "/" | "%";
 
 export interface BinaryOp {
   readonly kind: "BinaryOp";
