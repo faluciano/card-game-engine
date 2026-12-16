@@ -12,25 +12,19 @@
       "matchUpdateTypes": ["minor", "patch", "digest"]
     },
     {
-      "description": "Android native stack: Nitro, Expo, React Native and native modules. Grouped (majors included, since an Expo SDK pins its React Native version) so the APK check runs once per batch; never auto-merged, because native ABI drift (nitro-http-server vs nitro-modules, July 2026) does not show up in typecheck or unit tests.",
+      "description": "Android native stack: Expo, React Native and native modules. Grouped (majors included, since an Expo SDK pins its React Native version) so the APK check runs once per batch; never auto-merged, because a native build or runtime break does not show up in typecheck or unit tests.",
       "matchPackageNames": [
         "react-native",
         "expo",
         "expo-**",
         "@expo/**",
         "babel-preset-expo",
-        "react-native-nitro-**",
         "react-native-svg",
         "react-native-qrcode-svg"
       ],
       "groupName": "android native stack",
       "separateMajorMinor": false,
       "automerge": false
-    },
-    {
-      "description": "react-native-nitro-http-server 1.9.x (via @couch-kit/host) declares peer react-native-nitro-modules ^0.35, and Nitro minors change the generated C++ ABI, so hold nitro-modules within 0.35 until http-server moves.",
-      "matchPackageNames": ["react-native-nitro-modules"],
-      "allowedVersions": "<0.36.0"
     },
     {
       "description": "An Expo SDK supports exactly one React Native minor (SDK 58: 0.88; see expo's bundledNativeModules.json). A newer minor breaks the prebuild template and the APK build (0.89 on SDK 58, December 2026), so hold React Native to the current SDK's minor and raise this cap in the PR that moves to the next Expo SDK.",
