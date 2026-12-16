@@ -83,9 +83,13 @@ export class FileRulesetStore implements RulesetStore {
     return parsed;
   }
 
-  /** Writes the metadata index to disk. */
-  private writeMetadata(index: MetadataIndex): void {
-    this.metadataFile.write(JSON.stringify(index, null, 2));
+  /**
+   * Writes the metadata index to disk. `File.write()` returns a promise
+   * (Expo SDK 58 made it asynchronous), so callers must await this: a save
+   * that resolves early can be followed by a read of the old index.
+   */
+  private async writeMetadata(index: MetadataIndex): Promise<void> {
+    await this.metadataFile.write(JSON.stringify(index, null, 2));
   }
 
   /** Lists all stored rulesets, sorted by importedAt descending. */
@@ -164,7 +168,7 @@ export class FileRulesetStore implements RulesetStore {
     const now = Date.now();
 
     // Write the ruleset file (unchanged JSON)
-    this.rulesetFile(id).write(JSON.stringify(ruleset, null, 2));
+    await this.rulesetFile(id).write(JSON.stringify(ruleset, null, 2));
 
     // Update metadata with override slug
     index[id] = {
@@ -172,7 +176,7 @@ export class FileRulesetStore implements RulesetStore {
       importedAt: now,
       lastPlayedAt: null,
     };
-    this.writeMetadata(index);
+    await this.writeMetadata(index);
 
     return { id, ruleset, importedAt: now, lastPlayedAt: null };
   }
@@ -192,7 +196,7 @@ export class FileRulesetStore implements RulesetStore {
     // Remove from metadata index
     const index = await this.readMetadata();
     delete index[id];
-    this.writeMetadata(index);
+    await this.writeMetadata(index);
   }
 
   /** Finds a stored ruleset by slug. Useful for duplicate detection. */
