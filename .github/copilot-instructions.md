@@ -22,7 +22,7 @@ bun run build:client     # Vite production build (no type-check; use typecheck)
 bun run bundle:client    # Bundle client dist into host Android assets
 bun run build:android    # Bundle + Expo Android build
 bun run typecheck        # tsc -b packages/client packages/host-core (shared via references), then scripts, display, and host
-bun run typecheck:host   # Type-check the host package only (host's own TypeScript 5.9)
+bun run typecheck:host   # Type-check the host package only
 bun run dev:display      # Start the browser display dev server
 bun run build:display    # Vite production build of the browser display
 bun run lint             # Biome lint + format check (bun run format fixes)
