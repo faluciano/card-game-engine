@@ -14,19 +14,7 @@ export type Suit = StandardSuit | ExtendedSuit;
 
 /** Standard rank literals (Ace through King). */
 export type StandardRank =
-  | "A"
-  | "2"
-  | "3"
-  | "4"
-  | "5"
-  | "6"
-  | "7"
-  | "8"
-  | "9"
-  | "10"
-  | "J"
-  | "Q"
-  | "K";
+  "A" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "J" | "Q" | "K";
 
 /** Extended rank for non-standard decks (e.g., "Skip", "Reverse"). */
 export type ExtendedRank = string;

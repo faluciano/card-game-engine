@@ -593,5 +593,4 @@ export function executePhaseAction(
 
 /** Discriminated validation result — success or failure with reason. */
 export type ActionValidationResult =
-  | { readonly valid: true }
-  | { readonly valid: false; readonly reason: string };
+  { readonly valid: true } | { readonly valid: false; readonly reason: string };
