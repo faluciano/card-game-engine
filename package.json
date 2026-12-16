@@ -15,6 +15,7 @@
     "build": "bun run typecheck && bun run build:client && bun run bundle:client",
     "apk": "bun run scripts/build-apk.ts",
     "deploy": "bun run scripts/install-apk.ts",
+    "tv:smoke": "bun run scripts/tv-smoke.ts",
     "validate": "bun run scripts/validate-rulesets.ts",
     "catalog": "bun run scripts/build-catalog.ts",
     "schema:generate": "bun run scripts/generate-json-schema.ts",
