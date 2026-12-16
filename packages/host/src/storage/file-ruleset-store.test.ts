@@ -8,6 +8,9 @@ import { FileRulesetStore } from "./file-ruleset-store";
 
 const mockFiles = new Map<string, string>();
 
+/** URIs whose next `write()` rejects, standing in for a full or read-only disk. */
+const failingWrites = new Set<string>();
+
 vi.mock("expo-file-system", () => {
   /** Collapses duplicate slashes without mangling the protocol (e.g. file:///). */
   function normalizeUri(raw: string): string {
@@ -37,7 +40,11 @@ vi.mock("expo-file-system", () => {
       return content;
     }
 
-    write(content: string): void {
+    // As in Expo SDK 58: asynchronous, and the content lands on a later
+    // task, so a caller that forgets to await sees the old file system.
+    async write(content: string): Promise<void> {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      if (failingWrites.has(this.uri)) throw new Error(`Write failed: ${this.uri}`);
       mockFiles.set(this.uri, content);
     }
 
@@ -141,6 +148,7 @@ describe("FileRulesetStore", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     mockFiles.clear();
+    failingWrites.clear();
     store = new FileRulesetStore();
   });
 
@@ -326,6 +334,29 @@ describe("FileRulesetStore", () => {
     it("creates directory without throwing", async () => {
       // Just verify save() completes — ensureDirectory() is called internally
       await expect(store.save(makeRuleset())).resolves.toBeDefined();
+    });
+
+    it("resolves only once the saved ruleset can be read back", async () => {
+      const saved = await store.save(makeRuleset("my-game", "My Game"));
+
+      await expect(store.getById(saved.id)).resolves.toEqual(saved);
+    });
+
+    it("rejects when the ruleset file cannot be written", async () => {
+      vi.spyOn(globalThis.crypto, "randomUUID").mockReturnValue(
+        "aaaaaaaa-bbbb-4ccc-dddd-eeeeeeeeeeee" as `${string}-${string}-${string}-${string}-${string}`,
+      );
+      failingWrites.add(`${RULESETS_DIR}aaaaaaaa-bbbb-4ccc-dddd-eeeeeeeeeeee.cardgame.json`);
+
+      await expect(store.save(makeRuleset())).rejects.toThrow("Write failed");
+      // The index must not list a ruleset whose file never made it to disk.
+      expect(getFile(METADATA_PATH)).toBeUndefined();
+    });
+
+    it("rejects when the metadata index cannot be written", async () => {
+      failingWrites.add(METADATA_PATH);
+
+      await expect(store.save(makeRuleset())).rejects.toThrow("Write failed");
     });
   });
 

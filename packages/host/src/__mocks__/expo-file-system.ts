@@ -38,7 +38,7 @@ export class File {
     throw new Error("File.textSync() is not mocked — use vi.mock in your test");
   }
 
-  write(_content: string): void {
+  async write(_content: string): Promise<void> {
     throw new Error("File.write() is not mocked — use vi.mock in your test");
   }
 

@@ -37,6 +37,9 @@
       "a11y": {
         "noAutofocus": "off"
       },
+      "nursery": {
+        "noFloatingPromises": "error"
+      },
       "style": {
         "noNonNullAssertion": "off",
         "useImportType": "error",
