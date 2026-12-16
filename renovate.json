@@ -33,6 +33,11 @@
       "allowedVersions": "<0.36.0"
     },
     {
+      "description": "An Expo SDK supports exactly one React Native minor (SDK 58: 0.88; see expo's bundledNativeModules.json). A newer minor breaks the prebuild template and the APK build (0.89 on SDK 58, December 2026), so hold React Native to the current SDK's minor and raise this cap in the PR that moves to the next Expo SDK.",
+      "matchPackageNames": ["react-native"],
+      "allowedVersions": "<0.89.0"
+    },
+    {
       "description": "Web toolchain and test runner: open PRs, review manually.",
       "matchPackageNames": [
         "vite",
