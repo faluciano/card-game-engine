@@ -24,7 +24,7 @@ bun run lint
 # Type-check: tsc -b packages/client packages/host-core (covers shared via
 # project references), then scripts/, display, and host
 bun run typecheck
-bun run typecheck:host     # host only, with the host's pinned TypeScript 5.9
+bun run typecheck:host     # host only
 
 # Build the web apps (plain `vite build`; type-checking is separate)
 bun run build:client

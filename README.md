@@ -60,7 +60,7 @@ card-game-engine/
 ├── scripts/           Bun CLI scripts (validate, catalog, schema, APK)
 ├── package.json       Bun monorepo root (workspaces)
 └── tsconfig.json      composite TS project references (the host is
-                       type-checked separately with its own TypeScript 5.9)
+                       type-checked separately, as a non-composite project)
 ```
 
 | Package     | Runtime                              | Key Dependencies                  |
@@ -123,7 +123,7 @@ bun run build:client       # Vite production build (type-check with `bun run typ
 bun run bundle:client      # Bundle client dist into the host's Android assets
 ```
 
-Type-check every package (`tsc -b packages/client packages/host-core` covers shared via project references, then `scripts/`, the display, and the host with its pinned TypeScript 5.9):
+Type-check every package (`tsc -b packages/client packages/host-core` covers shared via project references, then `scripts/`, the display, and the host):
 
 ```sh
 bun run typecheck
@@ -138,7 +138,7 @@ bun run typecheck
 | `bun run bundle:client`   | Bundle client dist into host's Android assets                                         |
 | `bun run build:android`   | Bundle client + Expo Android build                                                    |
 | `bun run typecheck`       | Type-check client and host-core (+ shared via references), scripts, display, and host |
-| `bun run typecheck:host`  | Type-check the host package only (its own TypeScript 5.9)                             |
+| `bun run typecheck:host`  | Type-check the host package only                                                      |
 | `bun run dev:display`     | Start the browser display dev server                                                  |
 | `bun run build:display`   | Vite production build of the browser display                                          |
 | `bun run lint`            | Biome lint and format check (`bun run format` to fix)                                 |
