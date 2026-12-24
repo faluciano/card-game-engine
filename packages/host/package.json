@@ -30,7 +30,7 @@
     "@couch-kit/cli": "0.7.0",
     "@types/react": "~19.3.4",
     "babel-preset-expo": "~58.0.30",
-    "typescript": "~7.0.2",
+    "typescript": "~7.1.2",
     "vitest": "^5.1.2"
   },
   "expo": {
